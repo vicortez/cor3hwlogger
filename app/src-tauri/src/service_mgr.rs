@@ -136,7 +136,7 @@ pub fn resolve_bundled_service_exe(app: &AppHandle) -> Option<PathBuf> {
     let candidates = [
         PathBuf::from("resources/service/HwLogger.Service.exe"),
         PathBuf::from("src-tauri/resources/service/HwLogger.Service.exe"),
-        PathBuf::from("../dist/HwLogger.Service.exe"),
+        PathBuf::from("../dist/service-publish/HwLogger.Service.exe"),
         PathBuf::from(
             "../service/src/HwLogger.Service/bin/Release/net8.0-windows/win-x64/HwLogger.Service.exe",
         ),
@@ -344,6 +344,16 @@ fn query_scm_directly() -> DirectScmInfo {
     }
 }
 
+fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
+    let core = v.trim().trim_start_matches('v');
+    let core = core.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().unwrap_or("0").parse().ok()?;
+    let patch = parts.next().unwrap_or("0").parse().ok()?;
+    Some((major, minor, patch))
+}
+
 fn normalize_exe_path(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -511,8 +521,13 @@ pub fn check_service_health(app: &AppHandle, data_dir: &Path) -> ServiceHealthRe
         None
     };
     let bundled_version = bundled_exe.as_deref().and_then(query_exe_version);
+    // App and service are versioned independently: only offer an update when the
+    // bundled service is strictly newer than the installed one (never a downgrade).
     let update_available = match (&installed_version, &bundled_version) {
-        (Some(iv), Some(bv)) => iv != bv,
+        (Some(iv), Some(bv)) => match (parse_semver(iv), parse_semver(bv)) {
+            (Some(i), Some(b)) => b > i,
+            _ => iv != bv,
+        },
         _ => false,
     };
 

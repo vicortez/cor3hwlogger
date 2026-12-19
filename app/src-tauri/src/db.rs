@@ -439,8 +439,12 @@ mod tests {
 
     #[test]
     fn downsampling_preserves_spikes_and_reads_wal_concurrently() {
-        let tmp_dir =
-            std::env::temp_dir().join(format!("hwlogger-rust-test-{}", std::process::id()));
+        // Keep scratch files under target/ (git-ignored) rather than the OS temp dir,
+        // which security software or sandboxes may block for test binaries.
+        let tmp_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("test-tmp")
+            .join(format!("hwlogger-rust-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("hwlogger.db");

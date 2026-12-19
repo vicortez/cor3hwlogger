@@ -4,7 +4,8 @@
  *   1. Publishes HwLogger.Service (.NET 8, win-x64, self-contained, single-file)
  *   2. Copies HwLogger.Service.exe into app/src-tauri/resources/service/
  *   3. Installs frontend dependencies if needed and builds the Tauri v2 app + installer
- *   4. Copies final build artifacts into dist/
+ *   4. Copies final build artifacts into dist/ (installers/, artifacts/ with the versioned
+ *      standalone service exe + .sha256)
  *
  * Flags:
  *   --service-only   Publish and stage only HwLogger.Service.exe
@@ -12,7 +13,8 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveDotnetExe } from "./dev-service.mjs";
@@ -115,8 +117,24 @@ function main() {
 
   const stagedExe = path.join(tauriServiceResDir, "HwLogger.Service.exe");
   cpSync(publishedExe, stagedExe, { force: true });
-  cpSync(publishedExe, path.join(distDir, "HwLogger.Service.exe"), { force: true });
   console.log(`Staged service executable -> ${stagedExe}`);
+
+  // Versioned standalone release artifact + SHA-256 checksum.
+  const csproj = readFileSync(serviceProject, "utf8");
+  const serviceVersion = csproj.match(/<Version>([^<]+)<\/Version>/)?.[1]?.trim();
+  if (!serviceVersion) {
+    console.error(`Could not read <Version> from ${serviceProject}`);
+    process.exit(1);
+  }
+  const artifactsDir = path.join(distDir, "artifacts");
+  rmSync(artifactsDir, { recursive: true, force: true });
+  mkdirSync(artifactsDir, { recursive: true });
+  const artifactName = `HwLogger.Service_${serviceVersion}_win-x64.exe`;
+  const artifactPath = path.join(artifactsDir, artifactName);
+  cpSync(publishedExe, artifactPath, { force: true });
+  const sha = createHash("sha256").update(readFileSync(artifactPath)).digest("hex");
+  writeFileSync(`${artifactPath}.sha256`, `${sha}  ${artifactName}\n`);
+  console.log(`Service artifact -> ${artifactPath}`);
 
   if (serviceOnly) {
     console.log("Service-only build complete.");
