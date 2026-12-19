@@ -1,0 +1,20 @@
+# Build outputs
+dist/
+**/bin/
+**/obj/
+**/target/
+app/node_modules/
+app/dist/
+app/src-tauri/resources/service/*
+!app/src-tauri/resources/service/.gitkeep
+
+# Local dev / OS files
+.vs/
+.idea/
+*.user
+*.suo
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

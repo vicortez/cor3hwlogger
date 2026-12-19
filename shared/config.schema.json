@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cor3hwlogger.local/schemas/config.schema.json",
+  "title": "HwLogger Configuration",
+  "description": "Configuration file at C:\\ProgramData\\HwLogger\\config.json. Written by HwLogger.App, validated as untrusted input by HwLogger.Service.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "default": 1
+    },
+    "sampleIntervalSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300,
+      "default": 5,
+      "description": "Single global logging sample interval in seconds."
+    },
+    "enabledSensors": {
+      "type": "array",
+      "description": "LibreHardwareMonitor sensor identifiers to record to SQLite. When omitted, the service applies the recommended default set.",
+      "maxItems": 2048,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 128,
+        "pattern": "^/[a-zA-Z0-9._-]+(/[a-zA-Z0-9._-]+)+$"
+      }
+    }
+  },
+  "additionalProperties": true
+}

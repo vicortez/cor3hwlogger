@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cor3hwlogger.local/schemas/live.schema.json",
+  "title": "HwLogger Live Feed",
+  "description": "Atomically rewritten snapshot at C:\\ProgramData\\HwLogger\\live.json containing all readable hardware sensors and effective configuration.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "serviceVersion",
+    "timestampMs",
+    "liveModeActive",
+    "driverStatus",
+    "effectiveConfig",
+    "sensors"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "serviceVersion": {
+      "type": "string"
+    },
+    "timestampMs": {
+      "type": "integer",
+      "description": "UTC unix epoch milliseconds when this snapshot was produced."
+    },
+    "liveModeActive": {
+      "type": "boolean",
+      "description": "True when live.heartbeat is fresh (<15s old) and live.json refreshes every ~1s."
+    },
+    "lastDbWriteMs": {
+      "type": ["integer", "null"],
+      "description": "UTC unix epoch milliseconds of the last committed sample batch."
+    },
+    "driverStatus": {
+      "type": "object",
+      "required": ["kind", "driverPresent", "driverRunning", "detail"],
+      "properties": {
+        "kind": { "type": "string" },
+        "driverPresent": { "type": "boolean" },
+        "driverRunning": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    },
+    "effectiveConfig": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "sampleIntervalSeconds",
+        "enabledSensors",
+        "appliedAtMs",
+        "usingDefaultSensors"
+      ],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "sampleIntervalSeconds": { "type": "integer" },
+        "enabledSensors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "appliedAtMs": { "type": "integer" },
+        "usingDefaultSensors": { "type": "boolean" },
+        "configFileModifiedMs": { "type": ["integer", "null"] },
+        "lastConfigError": { "type": ["string", "null"] }
+      }
+    },
+    "sensors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "identifier",
+          "hardware",
+          "hwType",
+          "name",
+          "kind",
+          "unit",
+          "value",
+          "enabled",
+          "recommendedDefault"
+        ],
+        "properties": {
+          "identifier": { "type": "string" },
+          "hardware": { "type": "string" },
+          "hwType": { "type": "string" },
+          "parentHardware": { "type": ["string", "null"] },
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "unit": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "min": { "type": ["number", "null"] },
+          "max": { "type": ["number", "null"] },
+          "enabled": { "type": "boolean" },
+          "recommendedDefault": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
