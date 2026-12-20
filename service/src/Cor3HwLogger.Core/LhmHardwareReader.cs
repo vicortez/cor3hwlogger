@@ -4,7 +4,7 @@ using LibreHardwareMonitor.Hardware;
 using LibreHardwareMonitor.PawnIo;
 using Microsoft.Extensions.Logging;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public sealed partial class LhmHardwareReader : IHardwareReader
 {

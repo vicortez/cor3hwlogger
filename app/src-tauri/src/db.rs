@@ -83,7 +83,7 @@ pub struct DataBounds {
 pub fn open_readonly(db_path: &Path) -> Result<Connection, String> {
     if !db_path.exists() {
         return Err(format!(
-            "Telemetry database does not exist yet at '{}'. Install and start the HwLogger service to begin recording.",
+            "Telemetry database does not exist yet at '{}'. Install and start the Cor3HwLogger service to begin recording.",
             db_path.display()
         ));
     }
@@ -444,10 +444,10 @@ mod tests {
         let tmp_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("target")
             .join("test-tmp")
-            .join(format!("hwlogger-rust-test-{}", std::process::id()));
+            .join(format!("cor3hwlogger-rust-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         std::fs::create_dir_all(&tmp_dir).unwrap();
-        let db_path = tmp_dir.join("hwlogger.db");
+        let db_path = tmp_dir.join("cor3hwlogger.db");
 
         // Writer connection in WAL mode kept open while read-only queries run concurrently
         let writer = Connection::open(&db_path).unwrap();

@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\HwLogger.Core\HwLogger.Core.csproj" />
+    <ProjectReference Include="..\Cor3HwLogger.Core\Cor3HwLogger.Core.csproj" />
   </ItemGroup>
 
 </Project>

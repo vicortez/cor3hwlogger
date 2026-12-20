@@ -1,11 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { hwloggerBrowserDevBridge } from "./vite.dev-bridge";
+import { cor3hwloggerBrowserDevBridge } from "./vite.dev-bridge";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  plugins: [react(), hwloggerBrowserDevBridge()],
+  plugins: [react(), cor3hwloggerBrowserDevBridge()],
   clearScreen: false,
   server: {
     port: 1420,

@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\HwLogger.Core\HwLogger.Core.csproj" />
-    <ProjectReference Include="..\..\src\HwLogger.Service\HwLogger.Service.csproj" />
+    <ProjectReference Include="..\..\src\Cor3HwLogger.Core\Cor3HwLogger.Core.csproj" />
+    <ProjectReference Include="..\..\src\Cor3HwLogger.Service\Cor3HwLogger.Service.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 using LibreHardwareMonitor.Hardware;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public static class SensorUnitsAndDefaults
 {

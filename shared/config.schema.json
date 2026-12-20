@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cor3hwlogger.local/schemas/config.schema.json",
-  "title": "HwLogger Configuration",
-  "description": "Configuration file at C:\\ProgramData\\HwLogger\\config.json. Written by HwLogger.App, validated as untrusted input by HwLogger.Service.",
+  "title": "Cor3HwLogger Configuration",
+  "description": "Configuration file at C:\\ProgramData\\Cor3HwLogger\\config.json. Written by Cor3HwLogger.App, validated as untrusted input by Cor3HwLogger.Service.",
   "type": "object",
   "properties": {
     "schemaVersion": {

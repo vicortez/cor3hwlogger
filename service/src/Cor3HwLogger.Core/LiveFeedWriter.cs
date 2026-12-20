@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public static class LiveFeedWriter
 {

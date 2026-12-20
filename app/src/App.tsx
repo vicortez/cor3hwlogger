@@ -73,7 +73,7 @@ export function App() {
       <header className="top-bar">
         <div className="brand-group">
           <Activity size={18} className="brand-icon" />
-          <span className="brand-title">HwLogger</span>
+          <span className="brand-title">Cor3HwLogger</span>
         </div>
 
         <nav className="tab-nav" aria-label="Primary Tabs">

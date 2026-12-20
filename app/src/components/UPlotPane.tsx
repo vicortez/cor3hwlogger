@@ -4,7 +4,7 @@ import "uplot/dist/uPlot.min.css";
 import type { ConfigChangeEvent, SensorSeries } from "../types";
 import { formatLocalDateTime, formatSensorValue, hexToRgba } from "../utils/format";
 
-const CURSOR_SYNC = uPlot.sync("hwlogger-shared-time");
+const CURSOR_SYNC = uPlot.sync("cor3hwlogger-shared-time");
 
 export interface PaneSeriesItem {
   series: SensorSeries;

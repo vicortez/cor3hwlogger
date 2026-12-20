@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Thin Node.js (v24+) development wrapper around HwLogger.Service CLI verbs:
+ * Thin Node.js (v24+) development wrapper around Cor3HwLogger.Service CLI verbs:
  *   node scripts/dev-service.mjs <verb> [options]
  *
  * Supported verbs:
  *   run, install, install-driver, uninstall, start, stop, restart, status, version
  * Additional dev helpers:
- *   build   - builds service/HwLogger.sln
- *   test    - runs xUnit tests in service/tests/HwLogger.Tests
+ *   build   - builds service/Cor3HwLogger.sln
+ *   test    - runs xUnit tests in service/tests/Cor3HwLogger.Tests
  */
 
 import { spawnSync } from "node:child_process";
@@ -22,10 +22,10 @@ const serviceProject = path.join(
   repoRoot,
   "service",
   "src",
-  "HwLogger.Service",
-  "HwLogger.Service.csproj"
+  "Cor3HwLogger.Service",
+  "Cor3HwLogger.Service.csproj"
 );
-const solutionPath = path.join(repoRoot, "service", "HwLogger.sln");
+const solutionPath = path.join(repoRoot, "service", "Cor3HwLogger.sln");
 
 export function resolveDotnetExe() {
   if (process.env.DOTNET_EXE && existsSync(process.env.DOTNET_EXE)) {

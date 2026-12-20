@@ -10,7 +10,7 @@ use tauri::AppHandle;
 #[tauri::command]
 async fn list_sensors() -> Result<Vec<DbSensorInfo>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let db_path = files::resolve_data_dir().join("hwlogger.db");
+        let db_path = files::resolve_data_dir().join("cor3hwlogger.db");
         db::query_sensors(&db_path)
     })
     .await
@@ -20,7 +20,7 @@ async fn list_sensors() -> Result<Vec<DbSensorInfo>, String> {
 #[tauri::command]
 async fn get_data_bounds() -> Result<DataBounds, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let db_path = files::resolve_data_dir().join("hwlogger.db");
+        let db_path = files::resolve_data_dir().join("cor3hwlogger.db");
         db::query_data_bounds(&db_path)
     })
     .await
@@ -35,7 +35,7 @@ async fn get_series(
     max_buckets: Option<usize>,
 ) -> Result<SeriesResponse, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let db_path = files::resolve_data_dir().join("hwlogger.db");
+        let db_path = files::resolve_data_dir().join("cor3hwlogger.db");
         db::query_series(
             &db_path,
             &identifiers,
@@ -55,7 +55,7 @@ async fn get_range_stats(
     to_ms: i64,
 ) -> Result<Vec<RangeSensorStat>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let db_path = files::resolve_data_dir().join("hwlogger.db");
+        let db_path = files::resolve_data_dir().join("cor3hwlogger.db");
         db::query_range_stats(&db_path, &identifiers, from_ms, to_ms)
     })
     .await
@@ -123,5 +123,5 @@ pub fn run() {
             service_action,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running HwLogger application");
+        .expect("error while running Cor3HwLogger application");
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cor3hwlogger.local/schemas/live.schema.json",
-  "title": "HwLogger Live Feed",
-  "description": "Atomically rewritten snapshot at C:\\ProgramData\\HwLogger\\live.json containing all readable hardware sensors and effective configuration.",
+  "title": "Cor3HwLogger Live Feed",
+  "description": "Atomically rewritten snapshot at C:\\ProgramData\\Cor3HwLogger\\live.json containing all readable hardware sensors and effective configuration.",
   "type": "object",
   "required": [
     "schemaVersion",

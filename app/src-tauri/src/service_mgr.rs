@@ -24,7 +24,7 @@ use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLE
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const EXPECTED_INSTALLED_EXE: &str = r"C:\Program Files\HwLogger\HwLogger.Service.exe";
+const EXPECTED_INSTALLED_EXE: &str = r"C:\Program Files\Cor3HwLogger\Cor3HwLogger.Service.exe";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,7 +125,7 @@ impl Drop for ScHandleGuard {
 pub fn resolve_bundled_service_exe(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(res_path) = app
         .path()
-        .resolve("service/HwLogger.Service.exe", BaseDirectory::Resource)
+        .resolve("service/Cor3HwLogger.Service.exe", BaseDirectory::Resource)
     {
         if res_path.exists() {
             return Some(res_path);
@@ -134,14 +134,14 @@ pub fn resolve_bundled_service_exe(app: &AppHandle) -> Option<PathBuf> {
 
     // Development workspace fallbacks
     let candidates = [
-        PathBuf::from("resources/service/HwLogger.Service.exe"),
-        PathBuf::from("src-tauri/resources/service/HwLogger.Service.exe"),
-        PathBuf::from("../dist/service-publish/HwLogger.Service.exe"),
+        PathBuf::from("resources/service/Cor3HwLogger.Service.exe"),
+        PathBuf::from("src-tauri/resources/service/Cor3HwLogger.Service.exe"),
+        PathBuf::from("../dist/service-publish/Cor3HwLogger.Service.exe"),
         PathBuf::from(
-            "../service/src/HwLogger.Service/bin/Release/net8.0-windows/win-x64/HwLogger.Service.exe",
+            "../service/src/Cor3HwLogger.Service/bin/Release/net8.0-windows/win-x64/Cor3HwLogger.Service.exe",
         ),
         PathBuf::from(
-            "../service/src/HwLogger.Service/bin/Debug/net8.0-windows/HwLogger.Service.exe",
+            "../service/src/Cor3HwLogger.Service/bin/Debug/net8.0-windows/Cor3HwLogger.Service.exe",
         ),
     ];
 
@@ -220,10 +220,10 @@ fn query_scm_directly() -> DirectScmInfo {
             }
         }
 
-        // Query HwLogger service directly via SCM
+        // Query Cor3HwLogger service directly via SCM
         let svc_res = OpenServiceW(
             scm,
-            w!("HwLogger"),
+            w!("Cor3HwLogger"),
             SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS,
         );
 
@@ -479,7 +479,7 @@ pub fn check_service_health(app: &AppHandle, data_dir: &Path) -> ServiceHealthRe
     };
 
     // Inspect DB bounds directly via read-only rusqlite
-    let db_path = data_dir.join("hwlogger.db");
+    let db_path = data_dir.join("cor3hwlogger.db");
     let bounds = db::query_data_bounds(&db_path).unwrap_or(db::DataBounds {
         database_exists: db_path.exists(),
         database_size_bytes: 0,
@@ -550,14 +550,14 @@ pub fn check_service_health(app: &AppHandle, data_dir: &Path) -> ServiceHealthRe
             ok: installed,
             detail: if installed {
                 format!(
-                    "Windows service 'HwLogger' is registered{}.",
+                    "Windows service 'Cor3HwLogger' is registered{}.",
                     installed_version
                         .as_ref()
                         .map(|v| format!(" (v{})", v))
                         .unwrap_or_default()
                 )
             } else {
-                "Windows service 'HwLogger' is not registered yet.".to_string()
+                "Windows service 'Cor3HwLogger' is not registered yet.".to_string()
             },
             fix_action: if installed { None } else { Some("install".to_string()) },
             fix_label: if installed { None } else { Some("Install".to_string()) },
@@ -683,7 +683,7 @@ pub fn check_service_health(app: &AppHandle, data_dir: &Path) -> ServiceHealthRe
                     "Last sample is {:.0}s old (expected under {:.0}s).",
                     age, flow_threshold
                 ),
-                None => "No samples recorded in hwlogger.db yet.".to_string(),
+                None => "No samples recorded in cor3hwlogger.db yet.".to_string(),
             },
             fix_action: if data_flowing {
                 None
@@ -788,7 +788,7 @@ pub fn execute_service_action(app: &AppHandle, verb: &str) -> Result<ServiceActi
 
     let Some(exe_path) = target_exe else {
         return Err(
-            "Bundled HwLogger.Service.exe was not found. Run 'node scripts/build-all.mjs --service-only' first."
+            "Bundled Cor3HwLogger.Service.exe was not found. Run 'node scripts/build-all.mjs --service-only' first."
                 .to_string(),
         );
     };
@@ -909,10 +909,10 @@ fn run_elevated_and_wait(
 fn describe_exit_code(verb: &str, code: i32) -> String {
     match code {
         0 => format!("Action '{}' completed successfully.", verb),
-        1 => format!("Action '{}' failed with a runtime error (exit code 1). Check C:\\ProgramData\\HwLogger\\logs.", verb),
+        1 => format!("Action '{}' failed with a runtime error (exit code 1). Check C:\\ProgramData\\Cor3HwLogger\\logs.", verb),
         2 => "Invalid CLI arguments passed to service helper (exit code 2).".to_string(),
         3 => "Administrator privileges are required for this action (exit code 3).".to_string(),
-        4 => "The HwLogger Windows service is not installed (exit code 4).".to_string(),
+        4 => "The Cor3HwLogger Windows service is not installed (exit code 4).".to_string(),
         5 => "Service Control Manager timed out or rejected the state change (exit code 5).".to_string(),
         6 => "Failed copying service files or applying data directory ACLs (exit code 6).".to_string(),
         7 => "Failed installing or starting the PawnIO kernel driver prerequisite (exit code 7).".to_string(),

@@ -28,8 +28,8 @@ import {
 } from "../utils/format";
 import { UPlotPane, type PaneSeriesItem } from "./UPlotPane";
 
-const STORAGE_KEY_SELECTED = "hwlogger.selectedSensors.v1";
-const STORAGE_KEY_SPLIT = "hwlogger.splitPanes.v1";
+const STORAGE_KEY_SELECTED = "cor3hwlogger.selectedSensors.v1";
+const STORAGE_KEY_SPLIT = "cor3hwlogger.splitPanes.v1";
 
 type RangePresetKey = "1h" | "6h" | "24h" | "7d" | "30d" | "1y" | "all" | "custom";
 

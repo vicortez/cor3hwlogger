@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "HwLogger",
+  "productName": "Cor3HwLogger",
   "version": "0.2.0",
-  "identifier": "com.cor3.hwlogger",
+  "identifier": "com.cor3.cor3hwlogger",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "HwLogger",
+        "title": "Cor3HwLogger",
         "width": 1340,
         "height": 860,
         "minWidth": 960,

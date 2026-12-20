@@ -87,7 +87,7 @@ fn main() {
         return;
     }
 
-    let out_str = parse_arg(&args, "--out", String::from("dist/synthetic-hwlogger.db"));
+    let out_str = parse_arg(&args, "--out", String::from("dist/synthetic-cor3hwlogger.db"));
     let days: i64 = parse_arg(&args, "--days", 365 * 3);
     let sensor_limit: usize = parse_arg(&args, "--sensors", 30_usize).clamp(1, 30);
     let interval_s: i64 = parse_arg(&args, "--interval-s", 30);

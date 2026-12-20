@@ -1,4 +1,4 @@
-# HwLogger: passive PC hardware logger + dashboard app
+# Cor3HwLogger: passive PC hardware logger + dashboard app
 
 Hand-off document. Build a Windows background service that passively logs hardware sensors to SQLite, plus a Tauri desktop app that is the owner's **dashboard for that service**: it shows the history as graphs, lets the owner choose what is collected, and installs/manages/health-checks the service. Read the whole document first. **Only V1 is in scope for the initial build**; V2 is a parking lot of ideas that must not leak into V1. Verify the items in "Things to verify" against current docs instead of trusting this text.
 
@@ -46,7 +46,7 @@ Everything in section 10. In short: gaming-session detection, load-based adaptiv
 
 ```
  ┌──────────────────────────────┐          ┌────────────────────────────────┐
- │ HwLogger.Service (.NET 8)     │  SQLite  │ HwLogger.App (Tauri v2)         │
+ │ Cor3HwLogger.Service (.NET 8)     │  SQLite  │ Cor3HwLogger.App (Tauri v2)         │
  │ Windows Service, LocalSystem  ├─────────►│ Rust backend + React/TS UI      │
  │                               │  (WAL)   │                                 │
  │ LibreHardwareMonitorLib       │          │ rusqlite READ-ONLY on the DB    │
@@ -55,18 +55,18 @@ Everything in section 10. In short: gaming-session detection, load-based adaptiv
  │ - hot-reloads config.json     │◄─────────┤ queries service state (SCM)     │
  │ - CLI verbs: install/start/...│ config   │ runs service verbs ELEVATED     │
  └──────────────────────────────┘ .json    └────────────────────────────────┘
-        C:\ProgramData\HwLogger\  hwlogger.db  config.json  live.json  logs\
+        C:\ProgramData\Cor3HwLogger\  cor3hwlogger.db  config.json  live.json  logs\
 ```
 
 Key decisions:
 
-- **No custom IPC.** Communication is through files in `C:\ProgramData\HwLogger\`: the service writes `hwlogger.db` and `live.json`; the app writes `config.json`. (If Claude Code finds a named pipe clearly better for the live feed, it may use one, as long as the app still works read-only on history when the service is stopped.)
+- **No custom IPC.** Communication is through files in `C:\ProgramData\Cor3HwLogger\`: the service writes `cor3hwlogger.db` and `live.json`; the app writes `config.json`. (If Claude Code finds a named pipe clearly better for the live feed, it may use one, as long as the app still works read-only on history when the service is stopped.)
 - **SQLite in WAL mode** (`journal_mode=WAL`, `synchronous=NORMAL`) so the app can read while the service writes. The app opens the database **read-only**.
 - **Service runs as LocalSystem** (LibreHardwareMonitor loads a kernel driver and needs admin). The app runs as a normal user and only elevates, via a UAC prompt, for service install/uninstall/start/stop actions.
-- **Permissions:** `C:\ProgramData\HwLogger\` is readable by Users; only `config.json` is writable by Users (granted by the installer). **The service treats `config.json` as untrusted input:** validate against a schema, clamp the interval to its allowed range, accept only sensor identifiers (never paths, commands or anything executed), ignore unknown fields, and keep the last good config if the file is invalid.
+- **Permissions:** `C:\ProgramData\Cor3HwLogger\` is readable by Users; only `config.json` is writable by Users (granted by the installer). **The service treats `config.json` as untrusted input:** validate against a schema, clamp the interval to its allowed range, accept only sensor identifiers (never paths, commands or anything executed), ignore unknown fields, and keep the last good config if the file is invalid.
 - **C# for the collector** (LibreHardwareMonitorLib is a .NET NuGet package), **Rust + React/TS for the app.**
 
-## 4. V1 component: HwLogger.Service
+## 4. V1 component: Cor3HwLogger.Service
 
 .NET 8 Worker Service using `Microsoft.Extensions.Hosting.WindowsServices` (`UseWindowsService()`), published self-contained, single file.
 
@@ -115,19 +115,19 @@ The owner needs to compare values against HWiNFO/RTSS, so the app needs live val
 
 ### 4.6 CLI verbs (used by the app, the installer and humans)
 
-`HwLogger.Service.exe` runs as the service when started by the Service Control Manager, and otherwise accepts verbs:
+`Cor3HwLogger.Service.exe` runs as the service when started by the Service Control Manager, and otherwise accepts verbs:
 
 - `run`: run in the console (development; prints readings).
-- `install`: register the service (name `HwLogger`), automatic start, run as LocalSystem, recovery actions to restart on failure, create `C:\ProgramData\HwLogger\` with the right ACLs (including Users-writable `config.json`), install any driver prerequisite LibreHardwareMonitorLib needs, start it. Idempotent, so it doubles as `repair` (fixes start type, recovery, ACLs, binary path).
+- `install`: register the service (name `Cor3HwLogger`), automatic start, run as LocalSystem, recovery actions to restart on failure, create `C:\ProgramData\Cor3HwLogger\` with the right ACLs (including Users-writable `config.json`), install any driver prerequisite LibreHardwareMonitorLib needs, start it. Idempotent, so it doubles as `repair` (fixes start type, recovery, ACLs, binary path).
 - `uninstall`: stop and remove the service and program files, **keeping the data folder** unless `--delete-data` is passed.
 - `start`, `stop`, `restart`.
 - `status`: print a machine-readable (JSON) health report: installed, state, start type, account, binary path, recovery configured, driver present, ACLs ok, last sample age, database writable.
 - Verbs that change system state require elevation and must fail with a clear message and exit code if not elevated. Exit codes are documented so the app can show a precise error.
 - Optional (ask during install, default on for a single-user PC): grant interactive users permission to start/stop this one service (service security descriptor), so day-to-day start/stop from the app needs no UAC prompt. Install/uninstall/repair always need elevation.
 - Upgrades: stop the service, replace the binary, start it again, no data loss. The app bundles the service binary; installing from the app must handle a newer bundled version replacing an older installed one.
-- Logging: rolling files in `C:\ProgramData\HwLogger\logs\` and the Windows Event Log.
+- Logging: rolling files in `C:\ProgramData\Cor3HwLogger\logs\` and the Windows Event Log.
 
-## 5. V1 component: HwLogger.App (Tauri v2)
+## 5. V1 component: Cor3HwLogger.App (Tauri v2)
 
 React + TypeScript + Vite frontend, Rust backend, dense, clean, dark-mode-first UI. Three tabs: **Graphs** (default), **Sensors**, **Service**. A small status indicator (service OK / problem, last sample age) is visible on every tab.
 
@@ -166,7 +166,7 @@ Purpose: let the owner experiment with what is collected and verify it against H
   7. Data is flowing: last sample is newer than about 3 × the interval
   8. Database writable by the service, size and first-sample date shown
 - **Actions:** Install / Repair, Uninstall (with a "keep data" default and a separate explicit "also delete data" option behind a confirmation), Start, Stop, Restart. Show the service version and the bundled version, and offer Update when they differ.
-- Reading state needs no elevation: query the Service Control Manager directly (the Rust `windows` crate; avoid parsing `sc.exe` output, which is locale-dependent), and run `HwLogger.Service.exe status` or read the DB/live.json for the data-flow checks. If an unprivileged query is denied on this system, fall back to a `status` call and say so.
+- Reading state needs no elevation: query the Service Control Manager directly (the Rust `windows` crate; avoid parsing `sc.exe` output, which is locale-dependent), and run `Cor3HwLogger.Service.exe status` or read the DB/live.json for the data-flow checks. If an unprivileged query is denied on this system, fall back to a `status` call and say so.
 - State-changing actions run the service exe's CLI verbs **elevated** (Rust `ShellExecuteExW` with the `runas` verb), wait for the exit code, then refresh the checklist. Only fixed verbs with fixed arguments are ever run elevated: never pass user-typed strings to an elevated process.
 - If elevation is declined, show it as "cancelled", not an error.
 
@@ -244,7 +244,7 @@ Order matters: the Sensors tab comes before long-term logging so the owner can v
 The folder organization for this project can be decided freely, within the conventions below. The tree is illustrative: file names are examples only, and only the folder names matter.
 
 ```
-hwlogger/
+cor3hwlogger/
 ├── docs/
 ├── shared/                      the only things the two sides must agree on
 │   ├── config.schema.json       shape of config.json
@@ -252,12 +252,12 @@ hwlogger/
 │   ├── cli.md                   service verbs and exit codes
 │   └── migrations/              SQL migration files (V1 schema)
 ├── service/                     .NET 8 solution
-│   ├── HwLogger.sln
+│   ├── Cor3HwLogger.sln
 │   ├── src/
-│   │   ├── HwLogger.Core/       sensors, storage, config, adaptive logic later (V2)
-│   │   └── HwLogger.Service/    worker host + CLI verbs
+│   │   ├── Cor3HwLogger.Core/       sensors, storage, config, adaptive logic later (V2)
+│   │   └── Cor3HwLogger.Service/    worker host + CLI verbs
 │   └── tests/
-│       └── HwLogger.Tests/
+│       └── Cor3HwLogger.Tests/
 ├── app/                         Tauri v2 project
 │   ├── package.json
 │   ├── vite.config.ts

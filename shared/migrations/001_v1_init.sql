@@ -1,5 +1,5 @@
--- HwLogger V1 Schema Migration (user_version = 1)
--- Owned and applied at startup by HwLogger.Service. Opened read-only by HwLogger.App.
+-- Cor3HwLogger V1 Schema Migration (user_version = 1)
+-- Owned and applied at startup by Cor3HwLogger.Service. Opened read-only by Cor3HwLogger.App.
 
 PRAGMA user_version = 1;
 

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public enum CliExitCode
 {
@@ -164,7 +164,7 @@ public sealed class DatabaseHealthInfo
 public sealed class ServiceStatusReport
 {
     [JsonPropertyName("serviceName")]
-    public string ServiceName { get; init; } = HwLoggerPaths.ServiceName;
+    public string ServiceName { get; init; } = Cor3HwLoggerPaths.ServiceName;
 
     [JsonPropertyName("serviceVersion")]
     public string ServiceVersion { get; init; } = "0.1.0";

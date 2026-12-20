@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public sealed class CollectorEngine : IDisposable
 {
     private static readonly TimeSpan WallClockJumpThreshold = TimeSpan.FromSeconds(30);
 
-    private readonly HwLoggerPaths _paths;
+    private readonly Cor3HwLoggerPaths _paths;
     private readonly IHardwareReader _hardware;
     private readonly SqliteStore _store;
     private readonly ILogger _logger;
@@ -29,7 +29,7 @@ public sealed class CollectorEngine : IDisposable
     private bool _initializedDefaults;
 
     public CollectorEngine(
-        HwLoggerPaths paths,
+        Cor3HwLoggerPaths paths,
         IHardwareReader hardware,
         SqliteStore store,
         ILogger logger,
@@ -408,7 +408,7 @@ public sealed class CollectorEngine : IDisposable
         return new LiveSnapshot
         {
             SchemaVersion = 1,
-            ServiceVersion = HwLoggerPaths.GetServiceVersion(),
+            ServiceVersion = Cor3HwLoggerPaths.GetServiceVersion(),
             TimestampMs = nowUtcMs,
             LiveModeActive = liveModeActive,
             LastDbWriteMs = _lastDbWriteMs,

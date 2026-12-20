@@ -1,12 +1,12 @@
 [package]
-name = "hwlogger-app"
+name = "cor3hwlogger-app"
 version = "0.2.0"
-description = "HwLogger hardware telemetry dashboard and service manager"
-authors = ["HwLogger"]
+description = "Cor3HwLogger hardware telemetry dashboard and service manager"
+authors = ["Cor3HwLogger"]
 edition = "2021"
 
 [lib]
-name = "hwlogger_app_lib"
+name = "cor3hwlogger_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

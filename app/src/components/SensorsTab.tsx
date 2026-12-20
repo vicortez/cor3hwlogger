@@ -354,7 +354,7 @@ export function SensorsTab({ health, onLiveUpdate, onNavigateTab }: SensorsTabPr
           <div className="alert-row">
             <AlertTriangle size={16} />
             <span>
-              The HwLogger background service is not currently running. Live sensor readings will
+              The Cor3HwLogger background service is not currently running. Live sensor readings will
               not update and config changes will not take effect until the service is started.
             </span>
           </div>
@@ -593,7 +593,7 @@ export function SensorsTab({ health, onLiveUpdate, onNavigateTab }: SensorsTabPr
         <div className="empty-state-card">
           <h3>No Live or Historical Sensors Found</h3>
           <p>
-            Start or install the HwLogger service on the Service tab so it can enumerate your
+            Start or install the Cor3HwLogger service on the Service tab so it can enumerate your
             hardware sensors and publish live readings.
           </p>
           <button

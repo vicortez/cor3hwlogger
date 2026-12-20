@@ -1,4 +1,4 @@
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public interface IHardwareReader : IDisposable
 {

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using HwLogger.Core;
+using Cor3HwLogger.Core;
 
-namespace HwLogger.Service;
+namespace Cor3HwLogger.Service;
 
 public sealed class CollectorWorker : BackgroundService
 {
@@ -9,12 +9,12 @@ public sealed class CollectorWorker : BackgroundService
     private const uint PBT_APMRESUMEAUTOMATIC = 0x0012;
     private const uint PBT_APMRESUMESUSPEND = 0x0007;
 
-    private readonly HwLoggerPaths _paths;
+    private readonly Cor3HwLoggerPaths _paths;
     private readonly ILogger<CollectorWorker> _logger;
     private readonly Action<LiveSnapshot, bool>? _consoleTickPrinter;
 
     public CollectorWorker(
-        HwLoggerPaths paths,
+        Cor3HwLoggerPaths paths,
         ILogger<CollectorWorker> logger,
         Action<LiveSnapshot, bool>? consoleTickPrinter = null)
     {
@@ -26,8 +26,8 @@ public sealed class CollectorWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation(
-            "HwLogger collector starting (version={Version}, dataDir={DataDir}, elevated={Elevated}).",
-            HwLoggerPaths.GetServiceVersion(),
+            "Cor3HwLogger collector starting (version={Version}, dataDir={DataDir}, elevated={Elevated}).",
+            Cor3HwLoggerPaths.GetServiceVersion(),
             _paths.DataDir,
             ServiceAdministration.IsCurrentProcessElevated()
         );
@@ -75,7 +75,7 @@ public sealed class CollectorWorker : BackgroundService
                 try { PowerUnregisterSuspendResumeNotification(powerNotifyHandle); } catch { }
             }
             GC.KeepAlive(callbackDelegate);
-            _logger.LogInformation("HwLogger collector stopped cleanly.");
+            _logger.LogInformation("Cor3HwLogger collector stopped cleanly.");
         }
     }
 

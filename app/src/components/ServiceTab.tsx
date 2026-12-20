@@ -77,10 +77,10 @@ export function ServiceTab({
               className={health?.overallOk ? "status-icon-ok" : "status-icon-warn"}
             />
             <div>
-              <h2 className="service-heading">HwLogger Windows Service</h2>
+              <h2 className="service-heading">Cor3HwLogger Windows Service</h2>
               <p className="service-subheading">
                 Runs as <code>LocalSystem</code> at Windows boot • Stores SQLite WAL telemetry in{" "}
-                <code>C:\ProgramData\HwLogger\hwlogger.db</code>
+                <code>C:\ProgramData\Cor3HwLogger\cor3hwlogger.db</code>
               </p>
             </div>
           </div>
@@ -273,14 +273,14 @@ export function ServiceTab({
       {showUninstallModal && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <h3>Uninstall HwLogger Service</h3>
+            <h3>Uninstall Cor3HwLogger Service</h3>
             <p>
-              This will stop and unregister the background <code>HwLogger</code> Windows service and
-              remove <code>C:\Program Files\HwLogger</code>.
+              This will stop and unregister the background <code>Cor3HwLogger</code> Windows service and
+              remove <code>C:\Program Files\Cor3HwLogger</code>.
             </p>
             <p className="modal-safe-note">
               By default, all your historical SQLite graphs and settings in{" "}
-              <code>C:\ProgramData\HwLogger</code> are <strong>kept intact</strong>.
+              <code>C:\ProgramData\Cor3HwLogger</code> are <strong>kept intact</strong>.
             </p>
 
             <label className="danger-checkbox-row">
@@ -291,7 +291,7 @@ export function ServiceTab({
               />
               <span>
                 Also permanently delete all historical telemetry data in{" "}
-                <code>C:\ProgramData\HwLogger</code> (cannot be undone)
+                <code>C:\ProgramData\Cor3HwLogger</code> (cannot be undone)
               </span>
             </label>
 

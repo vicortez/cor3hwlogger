@@ -14,18 +14,18 @@ Companion documents:
 
 Cor3HwLogger solves a deceptively tricky Windows systems problem: **reading low-level hardware registers (CPU SMU/MSR thermals, motherboard Super I/O fan headers, disk SMART attributes) requires kernel-driver access and `Administrator` / `LocalSystem` privileges, whereas a desktop dashboard should run as a normal unprivileged user and remain usable even when the collector is stopped.**
 
-To keep the privilege boundary narrow and failure modes simple, the system is split into two strictly decoupled processes that share **no custom IPC, no sockets, and no named pipes**—only well-defined files inside `C:\ProgramData\HwLogger\`:
+To keep the privilege boundary narrow and failure modes simple, the system is split into two strictly decoupled processes that share **no custom IPC, no sockets, and no named pipes**—only well-defined files inside `C:\ProgramData\Cor3HwLogger\`:
 
 ```mermaid
 flowchart LR
   subgraph S0["Session 0 (LocalSystem)"]
-    SVC["HwLogger.Service (.NET 8)<br/>LibreHardwareMonitorLib 0.9.6"]
+    SVC["Cor3HwLogger.Service (.NET 8)<br/>LibreHardwareMonitorLib 0.9.6"]
     DRV["PawnIO Kernel Driver<br/>(namazso.PawnIO v2.2)"]
     SVC <-->|"IOCTL ring-0<br/>signed bytecode"| DRV
   end
 
-  subgraph DATA["C:/ProgramData/HwLogger (NTFS ACL Boundary)"]
-    DB[("hwlogger.db<br/>SQLite WAL")]
+  subgraph DATA["C:/ProgramData/Cor3HwLogger (NTFS ACL Boundary)"]
+    DB[("cor3hwlogger.db<br/>SQLite WAL")]
     LIVE["live.json<br/>(atomic rename)"]
     CFG["config.json<br/>(Users-writable)"]
     HB["live.heartbeat<br/>(Users-writable)"]
@@ -51,8 +51,8 @@ flowchart LR
 
 ### Key Architectural Invariants
 
-1. **Zero-IPC historical resilience:** Because `HwLogger.App` reads `hwlogger.db` directly via `rusqlite` in read-only mode, browsing multi-year history works identically whether the Windows Service is running, stopped, or uninstalled.
-2. **One-way trust boundary:** `LocalSystem` never trusts `C:\ProgramData\HwLogger\config.json`. Even though `config.json` is writable by standard users so toggling sensors requires no UAC prompt, the service treats it as hostile input—enforcing byte-size caps, JSON nesting limits, numeric clamping, and strict identifier regex validation, and retaining the last known-good configuration on any error.
+1. **Zero-IPC historical resilience:** Because `Cor3HwLogger.App` reads `cor3hwlogger.db` directly via `rusqlite` in read-only mode, browsing multi-year history works identically whether the Windows Service is running, stopped, or uninstalled.
+2. **One-way trust boundary:** `LocalSystem` never trusts `C:\ProgramData\Cor3HwLogger\config.json`. Even though `config.json` is writable by standard users so toggling sensors requires no UAC prompt, the service treats it as hostile input—enforcing byte-size caps, JSON nesting limits, numeric clamping, and strict identifier regex validation, and retaining the last known-good configuration on any error.
 3. **Strict V1 scope with V2-ready storage:** No session detection, adaptive sampling, or rollups exist in V1, but timestamps are 64-bit UTC Unix epoch milliseconds (`INTEGER`), sensors are keyed by stable LibreHardwareMonitor path identifiers, configuration mutations are recorded in `config_change`, and migrations are versioned via `PRAGMA user_version = 1`.
 
 ---
@@ -104,7 +104,7 @@ A fifth subtlety surfaced visually when capturing dashboard screenshots: alphabe
 | **Hardware Telemetry** | `LibreHardwareMonitorLib` + `PawnIO` | `0.9.6` / `2.2.0` | Standard open-source sensor library for Windows `.NET`; `0.9.6` replaces vulnerable/Defender-blocked `WinRing0.sys` with signed scriptable `PawnIO` modules. |
 | **Service Host** | `Microsoft.Extensions.Hosting.WindowsServices` | `8.0.1` | Native `.NET 8` `BackgroundService` integration with Windows SCM (`WindowsServiceHelpers.IsWindowsService()`), allowing one `.exe` to serve both Session-0 SCM execution and interactive CLI verbs. |
 | **Service SQLite** | `Microsoft.Data.Sqlite` | `8.0.11` | Lightweight ADO.NET wrapper over `e_sqlite3`. Opened as a single long-lived connection with **`Pooling = false`** so closing `SqliteStore` immediately releases file locks during service stop/uninstall. |
-| **Service Logging** | `Serilog` (`File` + `Console` + `EventLog`) | `8.0.0` / `6.0.0` / `4.0.0` | Daily rolling logs in `C:\ProgramData\HwLogger\logs\hwlogger-.log` (14-day retention, 10 MB cap, `shared: true`) plus Windows Application Event Log entries for Session-0 startup/fatal diagnostics. |
+| **Service Logging** | `Serilog` (`File` + `Console` + `EventLog`) | `8.0.0` / `6.0.0` / `4.0.0` | Daily rolling logs in `C:\ProgramData\Cor3HwLogger\logs\cor3hwlogger-.log` (14-day retention, 10 MB cap, `shared: true`) plus Windows Application Event Log entries for Session-0 startup/fatal diagnostics. |
 | **Sleep / Resume** | Win32 `powrprof.dll` (`PowerRegisterSuspendResumeNotification`) | Win32 ABI | `Microsoft.Win32.SystemEvents.PowerModeChanged` relies on a hidden WinForms HWND message pump that **does not run in Session 0 services** (and failed compilation without extra WinForms/SystemEvents dependencies). `DEVICE_NOTIFY_CALLBACK` works directly in Session 0 without a window handle, backed up by monotonic-vs-wall-clock jump detection. |
 | **Service SCM & ACLs** | Win32 `advapi32.dll` P/Invoke + `System.Security.AccessControl` | Win32 ABI | Avoids shelling out to `sc.exe` or `icacls.exe`, whose text outputs are localized on non-English Windows installations. Gives exact Win32 error codes and direct binary manipulation of service failure actions and SDDL DACLs. |
 | **Desktop Shell** | `Tauri` | `2.2` (`2.13` resolved) | Tiny native WebView2 footprint (~34 MB single installer even with the self-contained `.NET 8` service bundled inside), strong Rust systems access, and built-in NSIS packaging hooks. |
@@ -118,10 +118,10 @@ A fifth subtlety surfaced visually when capturing dashboard screenshots: alphabe
 
 ## 4. Collector Service Internals (`service/`)
 
-The `.NET 8` solution (`service/HwLogger.sln`) is divided into:
-- **`HwLogger.Core`**: Hardware abstraction (`IHardwareReader`, `LhmHardwareReader`), untrusted config validation (`ConfigValidator`), default sensor heuristics (`SensorUnitsAndDefaults`), SQLite WAL storage (`SqliteStore`), atomic live snapshot & heartbeat handling (`LiveFeedWriter`), collection loop (`CollectorEngine`), and Win32 SCM/ACL/driver installer (`ServiceAdministration`).
-- **`HwLogger.Service`**: CLI verb router (`Program.cs`) and `BackgroundService` host (`CollectorWorker` in `Worker.cs`).
-- **`HwLogger.Tests`**: 14 xUnit unit and integration tests (`HwLoggerCoreTests.cs`).
+The `.NET 8` solution (`service/Cor3HwLogger.sln`) is divided into:
+- **`Cor3HwLogger.Core`**: Hardware abstraction (`IHardwareReader`, `LhmHardwareReader`), untrusted config validation (`ConfigValidator`), default sensor heuristics (`SensorUnitsAndDefaults`), SQLite WAL storage (`SqliteStore`), atomic live snapshot & heartbeat handling (`LiveFeedWriter`), collection loop (`CollectorEngine`), and Win32 SCM/ACL/driver installer (`ServiceAdministration`).
+- **`Cor3HwLogger.Service`**: CLI verb router (`Program.cs`) and `BackgroundService` host (`CollectorWorker` in `Worker.cs`).
+- **`Cor3HwLogger.Tests`**: 14 xUnit unit and integration tests (`Cor3HwLoggerCoreTests.cs`).
 
 ### 4.1 Dual-Cadence Collection Loop (`CollectorEngine.cs`)
 
@@ -130,8 +130,8 @@ A key conflict in hardware monitoring is that **database logging wants a relaxed
 `CollectorEngine.RunAsync` resolves this using an event-driven sleep loop coordinated by a `FileSystemWatcher` and a `SemaphoreSlim(0, 1)` (`_wakeSignal`):
 
 1. **Database write schedule (`nextSampleMonoMs`):** Tracked on the monotonic clock (`Environment.TickCount64`), never the wall clock, so NTP adjustments or DST shifts cannot stall or double-fire database ticks. Database commits **strictly** follow `sampleIntervalSeconds`, never the 1-second live rate.
-2. **Heartbeat-driven 1-second live mode:** `LiveFeedWriter.IsLiveModeActive` checks `C:\ProgramData\HwLogger\live.heartbeat`. While the **Sensors** tab is open in the app, the frontend touches `live.heartbeat` every `4 s`. As long as `(utcNow - heartbeatMtimeUtc) <= 15 s`, `liveModeActive` is `true` and the loop sleeps at most `1000 ms` between `live.json` refreshes.
-3. **Zero-wakeup idle sleep & instant `<50 ms` wakeup:** When the **Sensors** tab is closed (`liveModeActive == false`), the engine sleeps for the full remaining `msUntilDbSample` (up to `60 s` chunks). However, `FileSystemWatcher` watches `C:\ProgramData\HwLogger\` for writes to `config.json` or `live.heartbeat` and signals `_wakeSignal` (followed by a `35 ms` settle debounce). Consequently:
+2. **Heartbeat-driven 1-second live mode:** `LiveFeedWriter.IsLiveModeActive` checks `C:\ProgramData\Cor3HwLogger\live.heartbeat`. While the **Sensors** tab is open in the app, the frontend touches `live.heartbeat` every `4 s`. As long as `(utcNow - heartbeatMtimeUtc) <= 15 s`, `liveModeActive` is `true` and the loop sleeps at most `1000 ms` between `live.json` refreshes.
+3. **Zero-wakeup idle sleep & instant `<50 ms` wakeup:** When the **Sensors** tab is closed (`liveModeActive == false`), the engine sleeps for the full remaining `msUntilDbSample` (up to `60 s` chunks). However, `FileSystemWatcher` watches `C:\ProgramData\Cor3HwLogger\` for writes to `config.json` or `live.heartbeat` and signals `_wakeSignal` (followed by a `35 ms` settle debounce). Consequently:
    - When the app is closed, the service performs **zero intermediate wakeups** between sample ticks.
    - The instant the user opens the **Sensors** tab or clicks **Apply**, the service wakes within `~35–50 ms`, reloads `config.json` or enters `1 s` live mode, and rewrites `live.json` immediately.
 
@@ -146,7 +146,7 @@ A key conflict in hardware monitoring is that **database logging wants a relaxed
 Because `config.json` is writable by unprivileged local users and parsed by a `LocalSystem` service, `ConfigValidator` enforces seven layers of defense:
 
 1. **Pre-allocation size check:** Rejects any file `> 256 KB` (`262,144` bytes) via `FileInfo.Length` and `FileStream.Length` before allocating a buffer.
-2. **Concurrent-write retry:** Because `HwLogger.App` truncates and writes `config.json` in-place (see §5.2), `ValidateFile` retries up to 3 times (`40 ms` backoff) if it observes a transient `0`-byte window mid-save.
+2. **Concurrent-write retry:** Because `Cor3HwLogger.App` truncates and writes `config.json` in-place (see §5.2), `ValidateFile` retries up to 3 times (`40 ms` backoff) if it observes a transient `0`-byte window mid-save.
 3. **JSON parser hardening:** Strips UTF-8 BOM if present and parses with `JsonDocumentOptions { MaxDepth = 8, CommentHandling = Skip, AllowTrailingCommas = true }` to block deeply nested stack/allocation attacks.
 4. **Schema version check:** Rejects any `schemaVersion != 1`.
 5. **Interval clamping:** Requires numeric `sampleIntervalSeconds` (rejecting strings/objects/NaN) and clamps integers/floats to `[1, 300]` (default `5`).
@@ -205,12 +205,12 @@ Why **`WITHOUT ROWID`** on `sample`?
 
 Combining **SQLite WAL mode** (`PRAGMA journal_mode = WAL`) with **strict NTFS least-privilege permissions** on Windows involves a subtle trap that causes `SQLITE_CANTOPEN` or `SQLITE_READONLY` if not engineered carefully:
 
-1. **The NTFS permission boundary:** By design, `C:\ProgramData\HwLogger\` disables inherited permissive `C:\ProgramData` write rules (`SetAccessRuleProtection(isProtected: true, preserveInheritance: false)`). `SYSTEM` and `Administrators` get `FullControl`, while `BUILTIN\Users` gets only **`ReadAndExecute`** on the directory—preventing unprivileged processes from deleting or replacing `hwlogger.db` or `live.json`.
-2. **Why single-file writes must truncate in-place:** `ConfigureDataDirectoryAndAcls()` pre-creates `config.json` and `live.heartbeat` during `install` and attaches explicit `Read | Write | Synchronize` ACEs for `BUILTIN\Users` onto those two files. Because `Users` lack `CreateFiles` on the parent directory, `HwLogger.App` (`app/src-tauri/src/files.rs`) opens `config.json` and `live.heartbeat` with `OpenOptions::new().write(true).create(true).truncate(true)` (writing in-place) rather than creating a temporary sibling file and renaming it.
-3. **Why WAL readers care about `-shm`:** Normally, SQLite WAL readers coordinate with writers by memory-mapping `hwlogger.db-shm`. On Windows (`winShmMap` in SQLite 3.22+), when an unprivileged `SQLITE_OPEN_READ_ONLY` reader gets `ERROR_ACCESS_DENIED` opening `hwlogger.db-shm` for read/write, SQLite automatically falls back to a read-only shared-memory mapping (`SQLITE_SHM_RDONLY`)—**provided `hwlogger.db-wal` and `hwlogger.db-shm` already exist on disk** (which is always true while `HwLogger.Service` is running!).
-4. **What happens when the service stops?** If the service simply ran `PRAGMA wal_checkpoint(TRUNCATE)` and closed the DB, SQLite would delete `-wal` and `-shm` *while leaving bytes 18 and 19 of the `hwlogger.db` file header set to `2` (WAL mode)*. An unprivileged user opening `hwlogger.db` in a read-only directory while the service is stopped would then fail because SQLite sees the WAL header flag and tries to create a new `-shm` file in a folder where `Users` cannot create files!
+1. **The NTFS permission boundary:** By design, `C:\ProgramData\Cor3HwLogger\` disables inherited permissive `C:\ProgramData` write rules (`SetAccessRuleProtection(isProtected: true, preserveInheritance: false)`). `SYSTEM` and `Administrators` get `FullControl`, while `BUILTIN\Users` gets only **`ReadAndExecute`** on the directory—preventing unprivileged processes from deleting or replacing `cor3hwlogger.db` or `live.json`.
+2. **Why single-file writes must truncate in-place:** `ConfigureDataDirectoryAndAcls()` pre-creates `config.json` and `live.heartbeat` during `install` and attaches explicit `Read | Write | Synchronize` ACEs for `BUILTIN\Users` onto those two files. Because `Users` lack `CreateFiles` on the parent directory, `Cor3HwLogger.App` (`app/src-tauri/src/files.rs`) opens `config.json` and `live.heartbeat` with `OpenOptions::new().write(true).create(true).truncate(true)` (writing in-place) rather than creating a temporary sibling file and renaming it.
+3. **Why WAL readers care about `-shm`:** Normally, SQLite WAL readers coordinate with writers by memory-mapping `cor3hwlogger.db-shm`. On Windows (`winShmMap` in SQLite 3.22+), when an unprivileged `SQLITE_OPEN_READ_ONLY` reader gets `ERROR_ACCESS_DENIED` opening `cor3hwlogger.db-shm` for read/write, SQLite automatically falls back to a read-only shared-memory mapping (`SQLITE_SHM_RDONLY`)—**provided `cor3hwlogger.db-wal` and `cor3hwlogger.db-shm` already exist on disk** (which is always true while `Cor3HwLogger.Service` is running!).
+4. **What happens when the service stops?** If the service simply ran `PRAGMA wal_checkpoint(TRUNCATE)` and closed the DB, SQLite would delete `-wal` and `-shm` *while leaving bytes 18 and 19 of the `cor3hwlogger.db` file header set to `2` (WAL mode)*. An unprivileged user opening `cor3hwlogger.db` in a read-only directory while the service is stopped would then fail because SQLite sees the WAL header flag and tries to create a new `-shm` file in a folder where `Users` cannot create files!
 5. **Our two-part solution:**
-   - **Graceful shutdown (`SqliteStore.Dispose`):** Executes `PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;` right before closing the connection (switching back to `WAL` on next service start). That flushes every frame into `hwlogger.db` and resets header bytes 18–19 to `1`, so any standard read-only SQLite connection works cleanly while the service is stopped.
+   - **Graceful shutdown (`SqliteStore.Dispose`):** Executes `PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;` right before closing the connection (switching back to `WAL` on next service start). That flushes every frame into `cor3hwlogger.db` and resets header bytes 18–19 to `1`, so any standard read-only SQLite connection works cleanly while the service is stopped.
    - **Hard-crash fallback (`db::open_readonly` in Rust & `SqliteStore.InspectHealth` in C#):** Opens with `SQLITE_OPEN_READ_ONLY | SQLITE_OPEN_NO_MUTEX` and immediately probes `PRAGMA user_version;`. If mapping `-shm` fails (e.g., power loss left header bytes `2` without `-shm`), it seamlessly retries using a read-only immutable URI (`file:<path>?mode=ro&immutable=1` with `SQLITE_OPEN_URI`), ensuring historical graphs always open even after an unclean OS crash.
 
 ### 5.3 Sub-Millisecond Extremity Seeks & Zero-Temp-Table Streaming Downsampling
@@ -254,26 +254,26 @@ On a multi-year database (tens of millions of rows), naive SQL queries stall for
 ### 6.1 Packaging & Independent App / Service Versioning
 
 `scripts/build-all.mjs` orchestrates the end-to-end build:
-1. Runs `dotnet publish` on `HwLogger.Service.csproj` (`Release`, `win-x64`, `--self-contained true`, `PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true`, `EnableCompressionInSingleFile=true`) into `dist/service-publish/`.
-2. Copies `HwLogger.Service.exe` into `app/src-tauri/resources/service/HwLogger.Service.exe` (which `tauri.conf.json` bundles under `resources/service/* -> service/`), and also writes a standalone release asset `dist/artifacts/HwLogger.Service_<serviceVersion>_win-x64.exe` + `.sha256` for headless users.
-3. Runs `tauri build` to produce the NSIS installer `dist/installers/HwLogger_<appVersion>_x64-setup.exe`.
+1. Runs `dotnet publish` on `Cor3HwLogger.Service.csproj` (`Release`, `win-x64`, `--self-contained true`, `PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true`, `EnableCompressionInSingleFile=true`) into `dist/service-publish/`.
+2. Copies `Cor3HwLogger.Service.exe` into `app/src-tauri/resources/service/Cor3HwLogger.Service.exe` (which `tauri.conf.json` bundles under `resources/service/* -> service/`), and also writes a standalone release asset `dist/artifacts/Cor3HwLogger.Service_<serviceVersion>_win-x64.exe` + `.sha256` for headless users.
+3. Runs `tauri build` to produce the NSIS installer `dist/installers/Cor3HwLogger_<appVersion>_x64-setup.exe`.
 
 **Why App and Service versions are decoupled (`app` at `0.2.0`, `service` at `0.1.0`):**
 - UI changes happen far more frequently than collector changes. Forcing a UAC prompt and service restart on every UI release would create unnecessary friction.
-- When `HwLogger.Service.exe install` runs, it copies itself to **`C:\Program Files\HwLogger\HwLogger.Service.exe`** and registers the Windows Service against *that* path—completely separate from the Tauri app's `$INSTDIR`.
-- During early exploration we initially added `net stop "HwLogger"` to `app/src-tauri/nsis/installer-hooks.nsh` (`NSIS_HOOK_PREINSTALL`), then realized stopping the service during an app-only installer upgrade was both unnecessary (no file lock exists in `$INSTDIR`) and counterproductive (it left the service stopped until opened). Removing that stop from `installer-hooks.nsh` means double-clicking a new app installer upgrades the desktop app seamlessly in place while background logging never misses a single sample!
-- On the **Service** tab, `service_mgr.rs` queries `HwLogger.Service.exe version` on both the installed binary (`C:\Program Files\HwLogger\HwLogger.Service.exe`) and the app's bundled resource binary, compares them with `parse_semver()`, and displays **Update to vX.Y.Z** **only when `bundled > installed`** (never offering a downgrade if an older app build is opened).
+- When `Cor3HwLogger.Service.exe install` runs, it copies itself to **`C:\Program Files\Cor3HwLogger\Cor3HwLogger.Service.exe`** and registers the Windows Service against *that* path—completely separate from the Tauri app's `$INSTDIR`.
+- During early exploration we initially added `net stop "Cor3HwLogger"` to `app/src-tauri/nsis/installer-hooks.nsh` (`NSIS_HOOK_PREINSTALL`), then realized stopping the service during an app-only installer upgrade was both unnecessary (no file lock exists in `$INSTDIR`) and counterproductive (it left the service stopped until opened). Removing that stop from `installer-hooks.nsh` means double-clicking a new app installer upgrades the desktop app seamlessly in place while background logging never misses a single sample!
+- On the **Service** tab, `service_mgr.rs` queries `Cor3HwLogger.Service.exe version` on both the installed binary (`C:\Program Files\Cor3HwLogger\Cor3HwLogger.Service.exe`) and the app's bundled resource binary, compares them with `parse_semver()`, and displays **Update to vX.Y.Z** **only when `bundled > installed`** (never offering a downgrade if an older app build is opened).
 
 ### 6.2 Service Installation & Security Descriptor Flow (`ServiceAdministration.cs`)
 
-When the user clicks **Install Service** (or runs `HwLogger.Service.exe install` as Administrator), `ServiceAdministration.InstallOrRepair` executes an idempotent 6-step pipeline (meaning `install`, `repair`, and `update` all share the exact same self-healing code path):
+When the user clicks **Install Service** (or runs `Cor3HwLogger.Service.exe install` as Administrator), `ServiceAdministration.InstallOrRepair` executes an idempotent 6-step pipeline (meaning `install`, `repair`, and `update` all share the exact same self-healing code path):
 
 ```mermaid
 sequenceDiagram
   participant UI as ServiceTab.tsx
   participant Rust as service_mgr.rs (Unprivileged)
   participant UAC as Windows ShellExecuteExW (runas)
-  participant CLI as HwLogger.Service.exe (Elevated)
+  participant CLI as Cor3HwLogger.Service.exe (Elevated)
   participant SCM as Windows SCM & NTFS
 
   UI->>Rust: invoke("service_action", { verb: "install" })
@@ -283,9 +283,9 @@ sequenceDiagram
     Rust-->>UI: { outcome: "cancelled" } (neutral notice, not error)
   else User approves UAC prompt
     UAC->>CLI: Launch elevated process
-    CLI->>SCM: Stop existing HwLogger service if running
-    CLI->>SCM: Copy binary -> C:/Program Files/HwLogger/HwLogger.Service.exe
-    CLI->>SCM: Create C:/ProgramData/HwLogger + protected NTFS ACLs + config.json & live.heartbeat
+    CLI->>SCM: Stop existing Cor3HwLogger service if running
+    CLI->>SCM: Copy binary -> C:/Program Files/Cor3HwLogger/Cor3HwLogger.Service.exe
+    CLI->>SCM: Create C:/ProgramData/Cor3HwLogger + protected NTFS ACLs + config.json & live.heartbeat
     CLI->>SCM: Install/start PawnIO driver (bundled -> winget -> SHA256-verified HTTPS)
     CLI->>SCM: CreateServiceW / ChangeServiceConfigW (LocalSystem, Automatic, immediate auto-start)
     CLI->>SCM: ChangeServiceConfig2W (SC_ACTION_RESTART @ 5s/15s/30s + InteractiveSid start/stop DACL)
@@ -307,8 +307,8 @@ Notable Win32 details inside `ServiceAdministration.cs`:
 ### 6.3 Unprivileged Health Inspection (`service_mgr.rs`)
 
 Reading the 8-item **Service & Storage Health Checklist** requires zero elevation:
-1. Rust opens the local Service Control Manager directly via `OpenSCManagerW(null, null, SC_MANAGER_CONNECT)` and queries both `HwLogger` and `PawnIO` using `OpenServiceW(..., SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS)`, `QueryServiceStatus`, `QueryServiceConfigW`, and `QueryServiceConfig2W(SERVICE_CONFIG_FAILURE_ACTIONS)`—avoiding `sc.exe` text parsing completely.
-2. It augments the SCM state by invoking `HwLogger.Service.exe status --data-dir <dir>` unprivileged (`CREATE_NO_WINDOW`) to evaluate `PawnIo.IsInstalled` and verify the exact NTFS ACL rules on `C:\ProgramData\HwLogger\`, `config.json`, and `live.heartbeat`, plus `db::query_data_bounds` to confirm that `lastSampleAgeSeconds <= max(15s, 3 * interval + 3s)`. If direct SCM access is ever restricted by group policy, it transparently falls back to the `status` JSON report and notes the fallback in the UI.
+1. Rust opens the local Service Control Manager directly via `OpenSCManagerW(null, null, SC_MANAGER_CONNECT)` and queries both `Cor3HwLogger` and `PawnIO` using `OpenServiceW(..., SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS)`, `QueryServiceStatus`, `QueryServiceConfigW`, and `QueryServiceConfig2W(SERVICE_CONFIG_FAILURE_ACTIONS)`—avoiding `sc.exe` text parsing completely.
+2. It augments the SCM state by invoking `Cor3HwLogger.Service.exe status --data-dir <dir>` unprivileged (`CREATE_NO_WINDOW`) to evaluate `PawnIo.IsInstalled` and verify the exact NTFS ACL rules on `C:\ProgramData\Cor3HwLogger\`, `config.json`, and `live.heartbeat`, plus `db::query_data_bounds` to confirm that `lastSampleAgeSeconds <= max(15s, 3 * interval + 3s)`. If direct SCM access is ever restricted by group policy, it transparently falls back to the `status` JSON report and notes the fallback in the UI.
 3. All blocking SQLite, SCM, and `WaitForSingleObject` calls run inside `tauri::async_runtime::spawn_blocking` (`app/src-tauri/src/lib.rs`) so the WebView2 UI thread never stalls during UAC prompts or multi-year disk scans.
 
 ---
@@ -317,7 +317,7 @@ Reading the 8-item **Service & Storage Health Checklist** requires zero elevatio
 
 ### 7.1 Synchronized Multi-Pane `uPlot` Charts (`UPlotPane.tsx` & `GraphsTab.tsx`)
 
-- **Unit-aware pane splitting:** Graphing `4,450 MHz` CPU clocks on the same Y-axis as `38 °C` temperatures flattens temperatures into an unreadable line at the bottom. When **Split Panes** is active (default), `GraphsTab` partitions selected series by `kind:unit` into vertically stacked `UPlotPane` instances that share a single `uPlot.sync("hwlogger-shared-time")` cursor key and identical `[fromMs / 1000, toMs / 1000]` X-scales.
+- **Unit-aware pane splitting:** Graphing `4,450 MHz` CPU clocks on the same Y-axis as `38 °C` temperatures flattens temperatures into an unreadable line at the bottom. When **Split Panes** is active (default), `GraphsTab` partitions selected series by `kind:unit` into vertically stacked `UPlotPane` instances that share a single `uPlot.sync("cor3hwlogger-shared-time")` cursor key and identical `[fromMs / 1000, toMs / 1000]` X-scales.
 - **Timeline alignment & offline gap breaking:** `buildAlignedData()` merges timestamps across all series in a pane and inspects adjacent points. Whenever `t[i] - t[i - 1] > max(bucketMs * 3.5, 45_000 ms)` (PC asleep, powered off, or service paused), it injects a synthetic midpoint slot filled with `null` values (`spanGaps: false`), cleanly breaking both the average stroke and the shaded `min–max` polygon across offline periods.
 - **Custom canvas `min–max` spike envelope:** Instead of polluting `uPlot` with 3× series per sensor (`min`, `avg`, `max`), each sensor registers **one** `avg` series in `uPlot` while a `hooks.drawSeries` canvas pass clips to `u.bbox` and fills a translucent `rgba(color, 0.18)` polygon tracing `max` forward and `min` backward across each contiguous non-null segment. `computeYScaleBounds()` expands the Y-axis domain to `[globalMin, globalMax]` (+8% headroom) so narrow high-amplitude spikes are never clipped off the top of the canvas.
 - **Resolution-refining drag zoom:** Dragging horizontally across any chart intercepts `hooks.setSelect`, converts pixel coordinates via `u.posToVal(..., "x")`, and updates `[fromMs, toMs]` in `GraphsTab`—immediately re-querying SQLite so zooming from a 1-year view (`~6 hour` buckets) into a 1-hour evening session seamlessly sharpens into raw `5 s` resolution.
@@ -341,7 +341,7 @@ Because Cor3HwLogger's UI is standard React + TypeScript, we wanted `npm run dev
 
 - Outside Tauri, `window.__TAURI_INTERNALS__` is `undefined`, causing `@tauri-apps/api/core`'s `invoke()` to throw.
 - In `app/src/api.ts`, `callBackend()` checks `if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window))` and routes commands to `POST /__dev_api/<cmd>`. During production builds (`vite build` / `tauri build`), Vite statically replaces `import.meta.env.DEV` with `false` and tree-shakes the entire fallback branch out of the bundle.
-- In `app/vite.dev-bridge.ts`, the `hwloggerBrowserDevBridge` Vite plugin (`apply: "serve"`) services `/__dev_api/*` directly against `HWLOGGER_DATA_DIR` (or `C:\ProgramData\HwLogger`) using **Node.js v24's built-in `node:sqlite` (`DatabaseSync`)**—requiring zero extra `npm` native dependencies.
+- In `app/vite.dev-bridge.ts`, the `cor3hwloggerBrowserDevBridge` Vite plugin (`apply: "serve"`) services `/__dev_api/*` directly against `COR3HWLOGGER_DATA_DIR` (or `C:\ProgramData\Cor3HwLogger`) using **Node.js v24's built-in `node:sqlite` (`DatabaseSync`)**—requiring zero extra `npm` native dependencies.
 - *Implementation lesson:* Node v24's `node:sqlite` binds array parameters strictly sequentially to positional `?` placeholders rather than reusing numbered SQLite `?2` / `?4` indices; mirroring Rust's simple 3-parameter query (`WHERE sensor_id = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC`) and streaming the bucket loop in JavaScript made the dev bridge both faster and 100% behaviorally identical to `app/src-tauri/src/db.rs`.
 
 ---
@@ -357,15 +357,15 @@ cor3hwlogger/
 │   └── showcase/                      # User-facing feature overview & dashboard screenshots
 ├── shared/
 │   ├── migrations/001_v1_init.sql     # V1 SQLite WAL schema (PRAGMA user_version = 1)
-│   ├── config.schema.json             # JSON Schema for C:\ProgramData\HwLogger\config.json
-│   ├── live.schema.json               # JSON Schema for C:\ProgramData\HwLogger\live.json
+│   ├── config.schema.json             # JSON Schema for C:\ProgramData\Cor3HwLogger\config.json
+│   ├── live.schema.json               # JSON Schema for C:\ProgramData\Cor3HwLogger\live.json
 │   └── cli.md                         # Service CLI verbs, exit codes (0–7), and status JSON shape
 ├── service/
-│   ├── HwLogger.sln
-│   ├── src/HwLogger.Core/             # CollectorEngine, LhmHardwareReader, SqliteStore, ConfigValidator,
+│   ├── Cor3HwLogger.sln
+│   ├── src/Cor3HwLogger.Core/             # CollectorEngine, LhmHardwareReader, SqliteStore, ConfigValidator,
 │   │                                  # SensorUnitsAndDefaults, LiveFeedWriter, ServiceAdministration
-│   ├── src/HwLogger.Service/          # Program.cs CLI router + Worker.cs Session-0 BackgroundService
-│   └── tests/HwLogger.Tests/          # xUnit security, schema, hot-reload, and sanitization tests
+│   ├── src/Cor3HwLogger.Service/          # Program.cs CLI router + Worker.cs Session-0 BackgroundService
+│   └── tests/Cor3HwLogger.Tests/          # xUnit security, schema, hot-reload, and sanitization tests
 ├── app/
 │   ├── src/                           # React + TypeScript UI (App, GraphsTab, UPlotPane, SensorsTab, ServiceTab)
 │   ├── src-tauri/                     # Tauri v2 Rust backend (db.rs, files.rs, service_mgr.rs, lib.rs)

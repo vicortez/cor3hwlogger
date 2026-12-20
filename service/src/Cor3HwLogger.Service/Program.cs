@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
-using HwLogger.Core;
-using HwLogger.Service;
+using Cor3HwLogger.Core;
+using Cor3HwLogger.Service;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using Serilog;
 using Serilog.Events;
@@ -15,14 +15,14 @@ public static class CliEntry
         // Started directly by Windows Service Control Manager (SCM)
         if (args.Length == 0 && WindowsServiceHelpers.IsWindowsService())
         {
-            var paths = new HwLoggerPaths();
+            var paths = new Cor3HwLoggerPaths();
             ConfigureSerilog(paths, includeConsole: false, includeEventLog: true);
             try
             {
                 var builder = Host.CreateApplicationBuilder(args);
                 builder.Services.AddWindowsService(options =>
                 {
-                    options.ServiceName = HwLoggerPaths.ServiceName;
+                    options.ServiceName = Cor3HwLoggerPaths.ServiceName;
                 });
                 builder.Services.AddSerilog();
                 builder.Services.AddSingleton(paths);
@@ -34,7 +34,7 @@ public static class CliEntry
             }
             catch (Exception ex)
             {
-                Log.Fatal(ex, "HwLogger Windows Service terminated unexpectedly.");
+                Log.Fatal(ex, "Cor3HwLogger Windows Service terminated unexpectedly.");
                 return (int)CliExitCode.GeneralError;
             }
             finally
@@ -51,7 +51,7 @@ public static class CliEntry
 
         var verb = args[0].ToLowerInvariant();
         var dataDir = TryParseOption(args, "--data-dir");
-        var pathsForCli = new HwLoggerPaths(dataDir);
+        var pathsForCli = new Cor3HwLoggerPaths(dataDir);
 
         try
         {
@@ -59,7 +59,7 @@ public static class CliEntry
             {
                 case "version":
                 case "--version":
-                    Console.WriteLine(HwLoggerPaths.GetServiceVersion());
+                    Console.WriteLine(Cor3HwLoggerPaths.GetServiceVersion());
                     return (int)CliExitCode.Ok;
 
                 case "status":
@@ -128,7 +128,7 @@ public static class CliEntry
         }
     }
 
-    private static async Task<int> RunConsoleCollectorAsync(HwLoggerPaths paths, string[] args)
+    private static async Task<int> RunConsoleCollectorAsync(Cor3HwLoggerPaths paths, string[] args)
     {
         int? maxTicks = null;
         var ticksOpt = TryParseOption(args, "--ticks");
@@ -206,7 +206,7 @@ public static class CliEntry
         }
     }
 
-    private static void ConfigureSerilog(HwLoggerPaths paths, bool includeConsole, bool includeEventLog)
+    private static void ConfigureSerilog(Cor3HwLoggerPaths paths, bool includeConsole, bool includeEventLog)
     {
         var logConfig = new LoggerConfiguration()
             .MinimumLevel.Information()
@@ -217,7 +217,7 @@ public static class CliEntry
         {
             Directory.CreateDirectory(paths.LogsDir);
             logConfig = logConfig.WriteTo.File(
-                Path.Combine(paths.LogsDir, "hwlogger-.log"),
+                Path.Combine(paths.LogsDir, "cor3hwlogger-.log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 14,
                 fileSizeLimitBytes: 10 * 1024 * 1024,
@@ -239,12 +239,12 @@ public static class CliEntry
         {
             try
             {
-                if (ServiceAdministration.IsCurrentProcessElevated() && !EventLog.SourceExists(HwLoggerPaths.ServiceName))
+                if (ServiceAdministration.IsCurrentProcessElevated() && !EventLog.SourceExists(Cor3HwLoggerPaths.ServiceName))
                 {
-                    EventLog.CreateEventSource(HwLoggerPaths.ServiceName, "Application");
+                    EventLog.CreateEventSource(Cor3HwLoggerPaths.ServiceName, "Application");
                 }
                 logConfig = logConfig.WriteTo.EventLog(
-                    source: HwLoggerPaths.ServiceName,
+                    source: Cor3HwLoggerPaths.ServiceName,
                     logName: "Application",
                     manageEventSource: false,
                     restrictedToMinimumLevel: LogEventLevel.Information
@@ -263,20 +263,20 @@ public static class CliEntry
     {
         var processPath = Environment.ProcessPath;
         if (!string.IsNullOrWhiteSpace(processPath) &&
-            processPath.EndsWith("HwLogger.Service.exe", StringComparison.OrdinalIgnoreCase) &&
+            processPath.EndsWith("Cor3HwLogger.Service.exe", StringComparison.OrdinalIgnoreCase) &&
             File.Exists(processPath))
         {
             return processPath;
         }
 
-        var candidate = Path.Combine(AppContext.BaseDirectory, HwLoggerPaths.ExecutableFileName);
+        var candidate = Path.Combine(AppContext.BaseDirectory, Cor3HwLoggerPaths.ExecutableFileName);
         if (File.Exists(candidate))
         {
             return candidate;
         }
 
         throw new FileNotFoundException(
-            $"Could not locate '{HwLoggerPaths.ExecutableFileName}'. Run from a built/published binary instead of 'dotnet run' when installing."
+            $"Could not locate '{Cor3HwLoggerPaths.ExecutableFileName}'. Run from a built/published binary instead of 'dotnet run' when installing."
         );
     }
 
@@ -298,19 +298,19 @@ public static class CliEntry
     private static void PrintUsage()
     {
         Console.WriteLine("""
-            HwLogger.Service - Hardware Telemetry Windows Service & CLI
+            Cor3HwLogger.Service - Hardware Telemetry Windows Service & CLI
 
             Usage:
-              HwLogger.Service.exe <verb> [options]
+              Cor3HwLogger.Service.exe <verb> [options]
 
             Verbs:
               run [--data-dir <dir>] [--ticks <n>]    Run collector interactively in console
               install [--no-user-start-stop]          Install or repair Windows service, ACLs, and driver
               install-driver                          Install or start PawnIO kernel driver prerequisite
               uninstall [--delete-data]               Stop and remove service (keeps data unless --delete-data)
-              start                                   Start HwLogger service
-              stop                                    Stop HwLogger service
-              restart                                 Restart HwLogger service
+              start                                   Start Cor3HwLogger service
+              stop                                    Stop Cor3HwLogger service
+              restart                                 Restart Cor3HwLogger service
               status [--data-dir <dir>]               Print machine-readable JSON health report
               version                                 Print service version
 

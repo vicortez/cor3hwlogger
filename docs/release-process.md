@@ -4,17 +4,17 @@ App and service are versioned independently. Artifacts are built locally into `d
 
 | Component | Version source | Artifact |
 |---|---|---|
-| App | `app/package.json`, `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` (keep all three equal) | `dist/installers/HwLogger_<app>_x64-setup.exe` |
-| Service | `<Version>` in `service/src/HwLogger.Service/HwLogger.Service.csproj` (also AssemblyVersion/FileVersion) | `dist/artifacts/HwLogger.Service_<service>_win-x64.exe` + `.sha256` |
+| App | `app/package.json`, `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` (keep all three equal) | `dist/installers/Cor3HwLogger_<app>_x64-setup.exe` |
+| Service | `<Version>` in `service/src/Cor3HwLogger.Service/Cor3HwLogger.Service.csproj` (also AssemblyVersion/FileVersion) | `dist/artifacts/Cor3HwLogger.Service_<service>_win-x64.exe` + `.sha256` |
 
-The installer already bundles the service; the standalone service exe is for headless use (`HwLogger.Service.exe install` from an admin terminal, see `shared/cli.md`).
+The installer already bundles the service; the standalone service exe is for headless use (`Cor3HwLogger.Service.exe install` from an admin terminal, see `shared/cli.md`).
 
 ## 1. Static checks and tests
 
 ```powershell
 cd app; npx tsc --noEmit; cd ..
 cd app/src-tauri; cargo clippy --all-targets; cargo test --lib; cd ../..
-dotnet test service/HwLogger.sln -c Release
+dotnet test service/Cor3HwLogger.sln -c Release
 ```
 
 Run the .NET tests from a normal (non-sandboxed) terminal; the vstest host needs process/socket access.
@@ -48,9 +48,9 @@ With the GitHub CLI (`gh auth login` once):
 
 ```powershell
 gh release create v0.2.0 `
-  dist/installers/HwLogger_0.2.0_x64-setup.exe `
-  dist/artifacts/HwLogger.Service_0.1.0_win-x64.exe `
-  dist/artifacts/HwLogger.Service_0.1.0_win-x64.exe.sha256 `
+  dist/installers/Cor3HwLogger_0.2.0_x64-setup.exe `
+  dist/artifacts/Cor3HwLogger.Service_0.1.0_win-x64.exe `
+  dist/artifacts/Cor3HwLogger.Service_0.1.0_win-x64.exe.sha256 `
   --title "v0.2.0" --notes "<short notes>"
 ```
 

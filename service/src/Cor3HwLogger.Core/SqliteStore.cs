@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public sealed class SqliteStore : IDisposable
 {

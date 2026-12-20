@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Full build orchestrator (Node.js v24+):
- *   1. Publishes HwLogger.Service (.NET 8, win-x64, self-contained, single-file)
- *   2. Copies HwLogger.Service.exe into app/src-tauri/resources/service/
+ *   1. Publishes Cor3HwLogger.Service (.NET 8, win-x64, self-contained, single-file)
+ *   2. Copies Cor3HwLogger.Service.exe into app/src-tauri/resources/service/
  *   3. Installs frontend dependencies if needed and builds the Tauri v2 app + installer
  *   4. Copies final build artifacts into dist/ (installers/, artifacts/ with the versioned
  *      standalone service exe + .sha256)
  *
  * Flags:
- *   --service-only   Publish and stage only HwLogger.Service.exe
+ *   --service-only   Publish and stage only Cor3HwLogger.Service.exe
  *   --no-bundle      Build Tauri app binary without packaging NSIS/MSI installers
  */
 
@@ -69,8 +69,8 @@ function main() {
     repoRoot,
     "service",
     "src",
-    "HwLogger.Service",
-    "HwLogger.Service.csproj"
+    "Cor3HwLogger.Service",
+    "Cor3HwLogger.Service.csproj"
   );
   const publishDir = path.join(repoRoot, "dist", "service-publish");
   const tauriServiceResDir = path.join(
@@ -87,7 +87,7 @@ function main() {
   mkdirSync(tauriServiceResDir, { recursive: true });
   mkdirSync(distDir, { recursive: true });
 
-  console.log("=== Step 1: Publishing HwLogger.Service (win-x64, self-contained, single-file) ===");
+  console.log("=== Step 1: Publishing Cor3HwLogger.Service (win-x64, self-contained, single-file) ===");
   run(
     dotnet,
     [
@@ -109,13 +109,13 @@ function main() {
     { cwd: repoRoot }
   );
 
-  const publishedExe = path.join(publishDir, "HwLogger.Service.exe");
+  const publishedExe = path.join(publishDir, "Cor3HwLogger.Service.exe");
   if (!existsSync(publishedExe)) {
     console.error(`Expected published binary not found at ${publishedExe}`);
     process.exit(1);
   }
 
-  const stagedExe = path.join(tauriServiceResDir, "HwLogger.Service.exe");
+  const stagedExe = path.join(tauriServiceResDir, "Cor3HwLogger.Service.exe");
   cpSync(publishedExe, stagedExe, { force: true });
   console.log(`Staged service executable -> ${stagedExe}`);
 
@@ -129,7 +129,7 @@ function main() {
   const artifactsDir = path.join(distDir, "artifacts");
   rmSync(artifactsDir, { recursive: true, force: true });
   mkdirSync(artifactsDir, { recursive: true });
-  const artifactName = `HwLogger.Service_${serviceVersion}_win-x64.exe`;
+  const artifactName = `Cor3HwLogger.Service_${serviceVersion}_win-x64.exe`;
   const artifactPath = path.join(artifactsDir, artifactName);
   cpSync(publishedExe, artifactPath, { force: true });
   const sha = createHash("sha256").update(readFileSync(artifactPath)).digest("hex");

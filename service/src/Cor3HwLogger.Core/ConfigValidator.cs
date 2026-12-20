@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 /// <summary>
 /// Validates config.json strictly as untrusted user-writable input.

@@ -21,11 +21,11 @@ function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
 
 /**
  * Vite dev-only middleware allowing `npm run dev` to run in standard Chromium/DevTools
- * against HWLOGGER_DATA_DIR (or C:\ProgramData\HwLogger) using Node v24's built-in `node:sqlite`.
+ * against COR3HWLOGGER_DATA_DIR (or C:\ProgramData\Cor3HwLogger) using Node v24's built-in `node:sqlite`.
  */
-export function hwloggerBrowserDevBridge(): Plugin {
+export function cor3hwloggerBrowserDevBridge(): Plugin {
   return {
-    name: "hwlogger-browser-dev-bridge",
+    name: "cor3hwlogger-browser-dev-bridge",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -34,8 +34,8 @@ export function hwloggerBrowserDevBridge(): Plugin {
         }
 
         const cmd = req.url.slice("/__dev_api/".length).split("?")[0];
-        const dataDir = process.env.HWLOGGER_DATA_DIR || "C:\\ProgramData\\HwLogger";
-        const dbPath = path.join(dataDir, "hwlogger.db");
+        const dataDir = process.env.COR3HWLOGGER_DATA_DIR || "C:\\ProgramData\\Cor3HwLogger";
+        const dbPath = path.join(dataDir, "cor3hwlogger.db");
         const livePath = path.join(dataDir, "live.json");
         const cfgPath = path.join(dataDir, "config.json");
         const hbPath = path.join(dataDir, "live.heartbeat");
@@ -62,8 +62,8 @@ export function hwloggerBrowserDevBridge(): Plugin {
           if (cmd === "get_live") {
             if (!fs.existsSync(livePath)) return sendJson(null);
             const snap = JSON.parse(fs.readFileSync(livePath, "utf8"));
-            // Keep timestamp fresh in dev preview if HWLOGGER_DEV_FRESH_LIVE=1
-            if (process.env.HWLOGGER_DEV_FRESH_LIVE === "1") {
+            // Keep timestamp fresh in dev preview if COR3HWLOGGER_DEV_FRESH_LIVE=1
+            if (process.env.COR3HWLOGGER_DEV_FRESH_LIVE === "1") {
               snap.timestampMs = Date.now() - 600;
               snap.lastDbWriteMs = Date.now() - 1800;
               snap.liveModeActive = true;
@@ -338,7 +338,7 @@ export function hwloggerBrowserDevBridge(): Plugin {
             }
 
             const ageSec =
-              process.env.HWLOGGER_DEV_FRESH_LIVE === "1"
+              process.env.COR3HWLOGGER_DEV_FRESH_LIVE === "1"
                 ? 1.8
                 : maxTs
                   ? Math.max(0, (Date.now() - maxTs) / 1000)
@@ -351,8 +351,8 @@ export function hwloggerBrowserDevBridge(): Plugin {
               state: "Running",
               startType: "Automatic",
               account: "LocalSystem",
-              binaryPath: "C:\\Program Files\\HwLogger\\HwLogger.Service.exe",
-              expectedBinaryPath: "C:\\Program Files\\HwLogger\\HwLogger.Service.exe",
+              binaryPath: "C:\\Program Files\\Cor3HwLogger\\Cor3HwLogger.Service.exe",
+              expectedBinaryPath: "C:\\Program Files\\Cor3HwLogger\\Cor3HwLogger.Service.exe",
               recoveryConfigured: true,
               userStartStopGranted: true,
               installedVersion: "0.1.0",
@@ -379,7 +379,7 @@ export function hwloggerBrowserDevBridge(): Plugin {
                   id: "installed",
                   title: "Service installed",
                   ok: true,
-                  detail: "Windows service 'HwLogger' is registered (v0.1.0).",
+                  detail: "Windows service 'Cor3HwLogger' is registered (v0.1.0).",
                   fixAction: null,
                   fixLabel: null,
                 },
@@ -404,7 +404,7 @@ export function hwloggerBrowserDevBridge(): Plugin {
                   title: "Account, binary path & crash recovery",
                   ok: true,
                   detail:
-                    "Runs as LocalSystem from 'C:\\Program Files\\HwLogger\\HwLogger.Service.exe' with automatic restart recovery.",
+                    "Runs as LocalSystem from 'C:\\Program Files\\Cor3HwLogger\\Cor3HwLogger.Service.exe' with automatic restart recovery.",
                   fixAction: null,
                   fixLabel: null,
                 },

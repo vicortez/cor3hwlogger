@@ -1,20 +1,20 @@
 using System.Text.Json;
-using HwLogger.Core;
+using Cor3HwLogger.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace HwLogger.Tests;
+namespace Cor3HwLogger.Tests;
 
-public sealed class HwLoggerCoreTests : IDisposable
+public sealed class Cor3HwLoggerCoreTests : IDisposable
 {
     private readonly string _tempDir;
-    private readonly HwLoggerPaths _paths;
+    private readonly Cor3HwLoggerPaths _paths;
 
-    public HwLoggerCoreTests()
+    public Cor3HwLoggerCoreTests()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"hwlogger-tests-{Guid.NewGuid():N}");
+        _tempDir = Path.Combine(Path.GetTempPath(), $"cor3hwlogger-tests-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
-        _paths = new HwLoggerPaths(_tempDir, Path.Combine(_tempDir, "prog"));
+        _paths = new Cor3HwLoggerPaths(_tempDir, Path.Combine(_tempDir, "prog"));
     }
 
     public void Dispose()

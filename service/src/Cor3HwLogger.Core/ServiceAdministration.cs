@@ -7,7 +7,7 @@ using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text.Json;
 
-namespace HwLogger.Core;
+namespace Cor3HwLogger.Core;
 
 public static class ServiceAdministration
 {
@@ -55,7 +55,7 @@ public static class ServiceAdministration
     }
 
     public static CliExitCode InstallOrRepair(
-        HwLoggerPaths paths,
+        Cor3HwLoggerPaths paths,
         string sourceExecutablePath,
         bool grantInteractiveUserStartStop,
         TextWriter logOut,
@@ -70,7 +70,7 @@ public static class ServiceAdministration
         // 1. Stop service if already installed and running so we can update binary cleanly
         if (IsServiceInstalled())
         {
-            logOut.WriteLine("Stopping existing HwLogger service before updating files...");
+            logOut.WriteLine("Stopping existing Cor3HwLogger service before updating files...");
             var stopRes = StopService(TimeSpan.FromSeconds(25), errOut, allowNotInstalled: true);
             if (stopRes != CliExitCode.Ok && stopRes != CliExitCode.ServiceNotInstalled)
             {
@@ -78,7 +78,7 @@ public static class ServiceAdministration
             }
         }
 
-        // 2. Copy binary into C:\Program Files\HwLogger\HwLogger.Service.exe
+        // 2. Copy binary into C:\Program Files\Cor3HwLogger\Cor3HwLogger.Service.exe
         string targetExePath;
         try
         {
@@ -105,7 +105,7 @@ public static class ServiceAdministration
             return CliExitCode.FileOrAclError;
         }
 
-        // 3. Configure C:\ProgramData\HwLogger\ directory, default files, and strict ACLs
+        // 3. Configure C:\ProgramData\Cor3HwLogger\ directory, default files, and strict ACLs
         try
         {
             ConfigureDataDirectoryAndAcls(paths);
@@ -140,7 +140,7 @@ public static class ServiceAdministration
 
         try
         {
-            var svc = OpenServiceW(scm, HwLoggerPaths.ServiceName, SERVICE_ALL_ACCESS | READ_CONTROL | WRITE_DAC);
+            var svc = OpenServiceW(scm, Cor3HwLoggerPaths.ServiceName, SERVICE_ALL_ACCESS | READ_CONTROL | WRITE_DAC);
             if (svc == IntPtr.Zero)
             {
                 var err = Marshal.GetLastWin32Error();
@@ -152,8 +152,8 @@ public static class ServiceAdministration
 
                 svc = CreateServiceW(
                     scm,
-                    HwLoggerPaths.ServiceName,
-                    HwLoggerPaths.ServiceDisplayName,
+                    Cor3HwLoggerPaths.ServiceName,
+                    Cor3HwLoggerPaths.ServiceDisplayName,
                     SERVICE_ALL_ACCESS | READ_CONTROL | WRITE_DAC,
                     SERVICE_WIN32_OWN_PROCESS,
                     SERVICE_AUTO_START,
@@ -171,7 +171,7 @@ public static class ServiceAdministration
                     errOut.WriteLine($"CreateServiceW failed: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
                     return CliExitCode.ServiceTimeoutOrScmError;
                 }
-                logOut.WriteLine($"Registered Windows Service '{HwLoggerPaths.ServiceName}'.");
+                logOut.WriteLine($"Registered Windows Service '{Cor3HwLoggerPaths.ServiceName}'.");
             }
             else
             {
@@ -186,7 +186,7 @@ public static class ServiceAdministration
                     null,
                     "LocalSystem",
                     null,
-                    HwLoggerPaths.ServiceDisplayName
+                    Cor3HwLoggerPaths.ServiceDisplayName
                 );
 
                 if (!ok)
@@ -196,18 +196,18 @@ public static class ServiceAdministration
                     errOut.WriteLine($"ChangeServiceConfigW failed: {msg}");
                     return CliExitCode.ServiceTimeoutOrScmError;
                 }
-                logOut.WriteLine($"Updated existing Windows Service '{HwLoggerPaths.ServiceName}' configuration.");
+                logOut.WriteLine($"Updated existing Windows Service '{Cor3HwLoggerPaths.ServiceName}' configuration.");
             }
 
             try
             {
-                ApplyServiceDescription(svc, HwLoggerPaths.ServiceDescription);
+                ApplyServiceDescription(svc, Cor3HwLoggerPaths.ServiceDescription);
                 ApplyImmediateAutoStart(svc);
                 ApplyRestartRecoveryActions(svc);
                 if (grantInteractiveUserStartStop)
                 {
                     GrantInteractiveUserStartStopRights(svc);
-                    logOut.WriteLine("Granted interactive users start/stop permissions on HwLogger service.");
+                    logOut.WriteLine("Granted interactive users start/stop permissions on Cor3HwLogger service.");
                 }
             }
             finally
@@ -221,12 +221,12 @@ public static class ServiceAdministration
         }
 
         // 6. Start the service
-        logOut.WriteLine("Starting HwLogger service...");
+        logOut.WriteLine("Starting Cor3HwLogger service...");
         return StartService(TimeSpan.FromSeconds(25), errOut);
     }
 
     public static CliExitCode Uninstall(
-        HwLoggerPaths paths,
+        Cor3HwLoggerPaths paths,
         bool deleteData,
         TextWriter logOut,
         TextWriter errOut)
@@ -239,7 +239,7 @@ public static class ServiceAdministration
 
         if (IsServiceInstalled())
         {
-            logOut.WriteLine("Stopping HwLogger service...");
+            logOut.WriteLine("Stopping Cor3HwLogger service...");
             StopService(TimeSpan.FromSeconds(25), errOut, allowNotInstalled: true);
 
             var scm = OpenSCManagerW(null, null, SC_MANAGER_ALL_ACCESS);
@@ -251,7 +251,7 @@ public static class ServiceAdministration
 
             try
             {
-                var svc = OpenServiceW(scm, HwLoggerPaths.ServiceName, SERVICE_ALL_ACCESS);
+                var svc = OpenServiceW(scm, Cor3HwLoggerPaths.ServiceName, SERVICE_ALL_ACCESS);
                 if (svc != IntPtr.Zero)
                 {
                     try
@@ -261,7 +261,7 @@ public static class ServiceAdministration
                             errOut.WriteLine($"DeleteService failed: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");
                             return CliExitCode.ServiceTimeoutOrScmError;
                         }
-                        logOut.WriteLine("Unregistered HwLogger service.");
+                        logOut.WriteLine("Unregistered Cor3HwLogger service.");
                     }
                     finally
                     {
@@ -334,13 +334,13 @@ public static class ServiceAdministration
     {
         if (!IsServiceInstalled())
         {
-            errOut.WriteLine($"Service '{HwLoggerPaths.ServiceName}' is not installed.");
+            errOut.WriteLine($"Service '{Cor3HwLoggerPaths.ServiceName}' is not installed.");
             return CliExitCode.ServiceNotInstalled;
         }
 
         try
         {
-            using var sc = new ServiceController(HwLoggerPaths.ServiceName);
+            using var sc = new ServiceController(Cor3HwLoggerPaths.ServiceName);
             sc.Refresh();
             if (sc.Status == ServiceControllerStatus.Running)
             {
@@ -363,12 +363,12 @@ public static class ServiceAdministration
         }
         catch (System.ServiceProcess.TimeoutException)
         {
-            errOut.WriteLine($"Timed out waiting for service '{HwLoggerPaths.ServiceName}' to start.");
+            errOut.WriteLine($"Timed out waiting for service '{Cor3HwLoggerPaths.ServiceName}' to start.");
             return CliExitCode.ServiceTimeoutOrScmError;
         }
         catch (Exception ex)
         {
-            errOut.WriteLine($"Failed starting service '{HwLoggerPaths.ServiceName}': {ex.Message}");
+            errOut.WriteLine($"Failed starting service '{Cor3HwLoggerPaths.ServiceName}': {ex.Message}");
             return CliExitCode.ServiceTimeoutOrScmError;
         }
     }
@@ -378,13 +378,13 @@ public static class ServiceAdministration
         if (!IsServiceInstalled())
         {
             if (allowNotInstalled) return CliExitCode.ServiceNotInstalled;
-            errOut.WriteLine($"Service '{HwLoggerPaths.ServiceName}' is not installed.");
+            errOut.WriteLine($"Service '{Cor3HwLoggerPaths.ServiceName}' is not installed.");
             return CliExitCode.ServiceNotInstalled;
         }
 
         try
         {
-            using var sc = new ServiceController(HwLoggerPaths.ServiceName);
+            using var sc = new ServiceController(Cor3HwLoggerPaths.ServiceName);
             sc.Refresh();
             if (sc.Status == ServiceControllerStatus.Stopped)
             {
@@ -406,12 +406,12 @@ public static class ServiceAdministration
         }
         catch (System.ServiceProcess.TimeoutException)
         {
-            errOut.WriteLine($"Timed out waiting for service '{HwLoggerPaths.ServiceName}' to stop.");
+            errOut.WriteLine($"Timed out waiting for service '{Cor3HwLoggerPaths.ServiceName}' to stop.");
             return CliExitCode.ServiceTimeoutOrScmError;
         }
         catch (Exception ex)
         {
-            errOut.WriteLine($"Failed stopping service '{HwLoggerPaths.ServiceName}': {ex.Message}");
+            errOut.WriteLine($"Failed stopping service '{Cor3HwLoggerPaths.ServiceName}': {ex.Message}");
             return CliExitCode.ServiceTimeoutOrScmError;
         }
     }
@@ -427,7 +427,7 @@ public static class ServiceAdministration
     }
 
     public static CliExitCode InstallOrStartPawnIoDriver(
-        HwLoggerPaths paths,
+        Cor3HwLoggerPaths paths,
         TextWriter logOut,
         TextWriter errOut)
     {
@@ -560,7 +560,7 @@ public static class ServiceAdministration
         }
     }
 
-    public static ServiceStatusReport QueryStatus(HwLoggerPaths paths)
+    public static ServiceStatusReport QueryStatus(Cor3HwLoggerPaths paths)
     {
         var installed = false;
         var state = "NotInstalled";
@@ -575,11 +575,11 @@ public static class ServiceAdministration
         {
             try
             {
-                var svc = OpenServiceW(scm, HwLoggerPaths.ServiceName, SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | READ_CONTROL);
+                var svc = OpenServiceW(scm, Cor3HwLoggerPaths.ServiceName, SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | READ_CONTROL);
                 if (svc == IntPtr.Zero && Marshal.GetLastWin32Error() != ERROR_SERVICE_DOES_NOT_EXIST)
                 {
                     // Fallback without READ_CONTROL if restricted
-                    svc = OpenServiceW(scm, HwLoggerPaths.ServiceName, SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS);
+                    svc = OpenServiceW(scm, Cor3HwLoggerPaths.ServiceName, SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS);
                 }
 
                 if (svc != IntPtr.Zero)
@@ -587,7 +587,7 @@ public static class ServiceAdministration
                     installed = true;
                     try
                     {
-                        using (var sc = new ServiceController(HwLoggerPaths.ServiceName))
+                        using (var sc = new ServiceController(Cor3HwLoggerPaths.ServiceName))
                         {
                             state = sc.Status.ToString();
                         }
@@ -667,8 +667,8 @@ public static class ServiceAdministration
 
         return new ServiceStatusReport
         {
-            ServiceName = HwLoggerPaths.ServiceName,
-            ServiceVersion = HwLoggerPaths.GetServiceVersion(),
+            ServiceName = Cor3HwLoggerPaths.ServiceName,
+            ServiceVersion = Cor3HwLoggerPaths.GetServiceVersion(),
             Installed = installed,
             State = state,
             StartType = startType,
@@ -696,7 +696,7 @@ public static class ServiceAdministration
         };
     }
 
-    public static void ConfigureDataDirectoryAndAcls(HwLoggerPaths paths)
+    public static void ConfigureDataDirectoryAndAcls(Cor3HwLoggerPaths paths)
     {
         Directory.CreateDirectory(paths.DataDir);
         Directory.CreateDirectory(paths.LogsDir);
@@ -707,7 +707,7 @@ public static class ServiceAdministration
 
         var dirInfo = new DirectoryInfo(paths.DataDir);
         var dirSec = new DirectorySecurity();
-        // Protect from inherited C:\ProgramData permissive CreateFiles rules so Users cannot replace hwlogger.db or live.json
+        // Protect from inherited C:\ProgramData permissive CreateFiles rules so Users cannot replace cor3hwlogger.db or live.json
         dirSec.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         dirSec.AddAccessRule(new FileSystemAccessRule(
             systemSid,
@@ -765,7 +765,7 @@ public static class ServiceAdministration
         fi.SetAccessControl(sec);
     }
 
-    public static (bool Ok, string Detail) VerifyDataDirectoryAcls(HwLoggerPaths paths)
+    public static (bool Ok, string Detail) VerifyDataDirectoryAcls(Cor3HwLoggerPaths paths)
     {
         if (!Directory.Exists(paths.DataDir))
         {
@@ -872,7 +872,7 @@ public static class ServiceAdministration
         if (scm == IntPtr.Zero) return false;
         try
         {
-            var svc = OpenServiceW(scm, HwLoggerPaths.ServiceName, SERVICE_QUERY_STATUS);
+            var svc = OpenServiceW(scm, Cor3HwLoggerPaths.ServiceName, SERVICE_QUERY_STATUS);
             if (svc == IntPtr.Zero) return false;
             CloseServiceHandle(svc);
             return true;

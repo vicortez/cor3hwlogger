@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const DEFAULT_DATA_DIR: &str = r"C:\ProgramData\HwLogger";
+pub const DEFAULT_DATA_DIR: &str = r"C:\ProgramData\Cor3HwLogger";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,7 +27,7 @@ fn default_interval() -> i32 {
 }
 
 pub fn resolve_data_dir() -> PathBuf {
-    if let Ok(custom) = std::env::var("HWLOGGER_DATA_DIR") {
+    if let Ok(custom) = std::env::var("COR3HWLOGGER_DATA_DIR") {
         let trimmed = custom.trim();
         if !trimmed.is_empty() {
             return PathBuf::from(trimmed);
@@ -136,7 +136,7 @@ pub fn write_config(data_dir: &Path, input: AppConfig) -> Result<AppConfig, Stri
 
     let cfg_path = data_dir.join("config.json");
     // Open config.json directly in-place so Users only need Write permission on config.json,
-    // not CreateFiles permission on C:\ProgramData\HwLogger.
+    // not CreateFiles permission on C:\ProgramData\Cor3HwLogger.
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
