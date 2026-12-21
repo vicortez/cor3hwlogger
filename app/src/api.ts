@@ -5,10 +5,12 @@ import type {
   DbSensorInfo,
   LiveSnapshot,
   RangeSensorStat,
+  SaveTagInput,
   SeriesResponse,
   ServiceActionResult,
   ServiceHealthReport,
   ServiceVerb,
+  TimeTag,
 } from "./types";
 
 async function callBackend<T>(
@@ -82,6 +84,18 @@ export const api = {
 
   touchHeartbeat(): Promise<number> {
     return callBackend<number>("touch_heartbeat");
+  },
+
+  listTags(): Promise<TimeTag[]> {
+    return callBackend<TimeTag[]>("list_tags");
+  },
+
+  saveTag(input: SaveTagInput): Promise<TimeTag> {
+    return callBackend<TimeTag>("save_tag", { input });
+  },
+
+  deleteTag(id: string): Promise<boolean> {
+    return callBackend<boolean>("delete_tag", { id });
   },
 
   serviceHealth(): Promise<ServiceHealthReport> {

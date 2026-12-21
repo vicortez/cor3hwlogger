@@ -123,6 +123,33 @@ export function toDateTimeLocalInput(epochMs: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export const TAG_COLORS = [
+  "#38bdf8", // sky
+  "#34d399", // emerald
+  "#f97316", // orange
+  "#a78bfa", // violet
+  "#fb7185", // rose
+  "#facc15", // amber
+];
+
+export const DEFAULT_TAG_COLOR = TAG_COLORS[0];
+
+export function formatTagBadgeTime(epochMs: number, spanMs: number): string {
+  const d = new Date(epochMs);
+  const hm = d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  if (spanMs <= 36 * 3600_000) {
+    return hm;
+  }
+  const md = d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  return `${md}, ${hm}`;
+}
+
 export interface StorageEstimate {
   rowsPerDay: number;
   mbPerDay: number;

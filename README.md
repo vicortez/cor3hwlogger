@@ -27,6 +27,8 @@ All runtime files live in **`C:\ProgramData\Cor3HwLogger\`**:
 | `available-sensors.json`         | Written on first run by service                                    | Ground-truth hardware sensor dump                                  |
 | `logs\cor3hwlogger-*.log`            | Written by service                                                 | Daily rolling diagnostic logs (+ Windows Application Event Log)    |
 
+User-created **graph time tags** (timestamp labels & notes) are stored separately in **`%APPDATA%\com.cor3.cor3hwlogger\tags.json`** so tagging works immediately without Administrator privileges or modifying service permissions. Include `tags.json` alongside `cor3hwlogger.db` when backing up your history.
+
 ### Backing Up Your History
 
 - **Simplest backup:** Stop the service from the **Service** tab (which checkpoints all WAL frames cleanly into `cor3hwlogger.db`), then copy `C:\ProgramData\Cor3HwLogger\cor3hwlogger.db` and `C:\ProgramData\Cor3HwLogger\config.json` anywhere you like, and start the service again.

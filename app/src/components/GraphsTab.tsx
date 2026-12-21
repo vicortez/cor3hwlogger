@@ -3,10 +3,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Pencil,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Tag,
+  Trash2,
 } from "lucide-react";
 import { api } from "../api";
 import type {
@@ -16,20 +20,26 @@ import type {
   RangeSensorStat,
   SeriesResponse,
   TabKey,
+  TimeTag,
 } from "../types";
 import {
   categorizeSensor,
   colorForIndex,
+  DEFAULT_TAG_COLOR,
   formatAgeSeconds,
   formatLocalDateTime,
   formatSensorValue,
+  formatTagBadgeTime,
   type HardwareCategory,
+  hexToRgba,
+  TAG_COLORS,
   toDateTimeLocalInput,
 } from "../utils/format";
 import { UPlotPane, type PaneSeriesItem } from "./UPlotPane";
 
 const STORAGE_KEY_SELECTED = "cor3hwlogger.selectedSensors.v1";
 const STORAGE_KEY_SPLIT = "cor3hwlogger.splitPanes.v1";
+const STORAGE_KEY_SHOW_TAGS = "cor3hwlogger.showTags.v1";
 
 type RangePresetKey = "1h" | "6h" | "24h" | "7d" | "30d" | "1y" | "all" | "custom";
 
@@ -148,6 +158,19 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
     return localStorage.getItem(STORAGE_KEY_SPLIT) !== "false";
   });
   const [showConfigMarkers, setShowConfigMarkers] = useState(true);
+  const [showTags, setShowTags] = useState<boolean>(() => {
+    return localStorage.getItem(STORAGE_KEY_SHOW_TAGS) !== "false";
+  });
+  const [tags, setTags] = useState<TimeTag[]>([]);
+  const [tagModal, setTagModal] = useState<{
+    id?: string;
+    ts: number;
+    label: string;
+    note: string;
+    color: string;
+  } | null>(null);
+  const [tagSaving, setTagSaving] = useState(false);
+  const [tagError, setTagError] = useState<string | null>(null);
 
   const [seriesData, setSeriesData] = useState<SeriesResponse | null>(null);
   const [rangeStats, setRangeStats] = useState<RangeSensorStat[]>([]);
@@ -175,12 +198,17 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
     return { fromMs: now - span, toMs: now };
   }, [presetRange, customWindow, bounds, refreshTick]);
 
-  // Load sensor catalog & bounds
+  // Load sensor catalog, bounds & user time tags
   const loadCatalog = useCallback(async () => {
     try {
-      const [sensors, b] = await Promise.all([api.listSensors(), api.getDataBounds()]);
+      const [sensors, b, loadedTags] = await Promise.all([
+        api.listSensors(),
+        api.getDataBounds(),
+        api.listTags().catch(() => [] as TimeTag[]),
+      ]);
       setDbSensors(sensors);
       setBounds(b);
+      setTags(loadedTags);
       setSelectedIds((prev) => {
         const validPrev = prev.filter((id) => sensors.some((s) => s.identifier === id));
         if (validPrev.length > 0) return validPrev;
@@ -203,12 +231,12 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
   useEffect(() => {
     if (presetRange === "custom") return;
     const timer = window.setInterval(() => {
-      if (dateInputFocusedRef.current) return;
+      if (dateInputFocusedRef.current || tagModal !== null) return;
       isSilentRefreshRef.current = true;
       setRefreshTick((t) => t + 1);
     }, 5_000);
     return () => window.clearInterval(timer);
-  }, [presetRange]);
+  }, [presetRange, tagModal]);
 
   // Fetch downsampled series & range stats whenever selection or time window changes
   useEffect(() => {
@@ -395,6 +423,86 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
   }, [dbSensors]);
 
   const noDatabaseYet = bounds !== null && (!bounds.databaseExists || bounds.sensorCount === 0);
+
+  const visibleRangeTags = useMemo(
+    () =>
+      tags.filter(
+        (t) => t.ts >= effectiveWindow.fromMs && t.ts <= effectiveWindow.toMs
+      ),
+    [tags, effectiveWindow.fromMs, effectiveWindow.toMs]
+  );
+
+  const openAddTagModal = useCallback(
+    (explicitTsMs?: number) => {
+      const now = Date.now();
+      const defaultTs =
+        explicitTsMs ??
+        (now >= effectiveWindow.fromMs && now <= effectiveWindow.toMs + 60_000
+          ? now
+          : Math.round((effectiveWindow.fromMs + effectiveWindow.toMs) / 2));
+      setTagError(null);
+      setTagModal({
+        ts: defaultTs,
+        label: "",
+        note: "",
+        color: DEFAULT_TAG_COLOR,
+      });
+    },
+    [effectiveWindow.fromMs, effectiveWindow.toMs]
+  );
+
+  const openEditTagModal = useCallback((tag: TimeTag) => {
+    setTagError(null);
+    setTagModal({
+      id: tag.id,
+      ts: tag.ts,
+      label: tag.label,
+      note: tag.note,
+      color: tag.color || DEFAULT_TAG_COLOR,
+    });
+  }, []);
+
+  const handleSaveTag = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tagModal) return;
+    const trimmedLabel = tagModal.label.trim();
+    if (!trimmedLabel) {
+      setTagError("Please enter a tag name (e.g. Rocket League).");
+      return;
+    }
+    setTagSaving(true);
+    setTagError(null);
+    try {
+      const saved = await api.saveTag({
+        id: tagModal.id ?? null,
+        ts: Math.round(tagModal.ts),
+        label: trimmedLabel,
+        note: tagModal.note.trim(),
+        color: tagModal.color,
+      });
+      setTags((prev) => {
+        const next = prev.filter((t) => t.id !== saved.id);
+        next.push(saved);
+        next.sort((a, b) => a.ts - b.ts);
+        return next;
+      });
+      setTagModal(null);
+    } catch (err) {
+      setTagError(String(err));
+    } finally {
+      setTagSaving(false);
+    }
+  };
+
+  const handleDeleteTag = async (id: string) => {
+    try {
+      await api.deleteTag(id);
+      setTags((prev) => prev.filter((t) => t.id !== id));
+      setTagModal((cur) => (cur?.id === id ? null : cur));
+    } catch (err) {
+      setTagError(String(err));
+    }
+  };
 
   return (
     <div className="graphs-layout">
@@ -629,6 +737,30 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
             </button>
             <button
               type="button"
+              className={`toolbar-btn ${showTags ? "is-active" : ""}`}
+              title="Show or hide time tags on charts"
+              onClick={() => {
+                const next = !showTags;
+                setShowTags(next);
+                localStorage.setItem(STORAGE_KEY_SHOW_TAGS, String(next));
+              }}
+            >
+              <Tag size={13} />
+              <span>
+                Tags{visibleRangeTags.length > 0 ? ` (${visibleRangeTags.length})` : ""}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="toolbar-btn tag-add-btn"
+              title="Tag a timestamp on the graph (or double-click / right-click any point on a chart)"
+              onClick={() => openAddTagModal()}
+            >
+              <Plus size={13} />
+              <span>Tag Time</span>
+            </button>
+            <button
+              type="button"
               className="icon-btn"
               title="Refresh data"
               onClick={() => {
@@ -688,15 +820,19 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
                   height={panes.length === 1 ? 390 : panes.length === 2 ? 250 : 210}
                   configChanges={seriesData?.configChanges ?? []}
                   showConfigMarkers={showConfigMarkers}
+                  tags={tags}
+                  showTags={showTags}
                   onSelectRange={handleZoomOrPan}
+                  onRequestAddTag={openAddTagModal}
+                  onRequestEditTag={openEditTagModal}
                 />
               ))}
             </div>
 
             <div className="chart-hint-bar">
               <span>
-                Drag horizontally on any chart to zoom • Ctrl+Wheel to zoom • Shift+Wheel to pan •
-                Shaded band shows min–max spike envelope ({seriesData ? `${(seriesData.bucketMs / 1000).toFixed(seriesData.bucketMs < 10_000 ? 1 : 0)}s bucket` : "raw"})
+                Drag to zoom • Double-click or right-click chart to tag a time • Ctrl+Wheel zoom •
+                Shift+Wheel pan • Shaded band shows min–max spikes ({seriesData ? `${(seriesData.bucketMs / 1000).toFixed(seriesData.bucketMs < 10_000 ? 1 : 0)}s bucket` : "raw"})
               </span>
               {bounds?.minTs && (
                 <span>
@@ -705,6 +841,74 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
                 </span>
               )}
             </div>
+
+            {/* Tags in Visible Range Strip */}
+            {visibleRangeTags.length > 0 && (
+              <div className="tags-strip-card">
+                <div className="tags-strip-header">
+                  <span className="section-label">
+                    Time Tags in Range ({visibleRangeTags.length})
+                  </span>
+                  <span className="muted-count">
+                    Hover tag lines on the chart to inspect notes, or click a tag to edit
+                  </span>
+                </div>
+                <div className="tags-strip-list">
+                  {visibleRangeTags.map((tag) => {
+                    const color = tag.color || DEFAULT_TAG_COLOR;
+                    const span = Math.max(1, effectiveWindow.toMs - effectiveWindow.fromMs);
+                    return (
+                      <div
+                        key={tag.id}
+                        className="tag-strip-item"
+                        style={{ borderColor: hexToRgba(color, 0.4) }}
+                        title={
+                          tag.note
+                            ? `${tag.label} (${formatLocalDateTime(tag.ts)})\n${tag.note}`
+                            : `${tag.label} (${formatLocalDateTime(tag.ts)})`
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="tag-strip-main"
+                          onClick={() =>
+                            handleZoomOrPan(tag.ts - 3600_000, tag.ts + 3600_000)
+                          }
+                        >
+                          <span
+                            className="tag-pin-dot"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="tag-strip-time mono">
+                            {formatTagBadgeTime(tag.ts, span)}
+                          </span>
+                          <span className="tag-strip-label">{tag.label}</span>
+                          {tag.note && (
+                            <span className="tag-strip-note">— {tag.note}</span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="tag-strip-icon-btn"
+                          title="Edit tag"
+                          onClick={() => openEditTagModal(tag)}
+                        >
+                          <Pencil size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          className="tag-strip-icon-btn danger"
+                          title="Delete tag"
+                          onClick={() => void handleDeleteTag(tag.id)}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Visible-Range Readout Table */}
             <div className="stats-card">
@@ -767,6 +971,139 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
           </>
         )}
       </section>
+
+      {/* Add / Edit Time Tag Modal */}
+      {tagModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (!tagSaving) setTagModal(null);
+          }}
+        >
+          <div className="modal-card tag-modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{tagModal.id ? "Edit Time Tag" : "Tag Timestamp on Graph"}</h3>
+            <p>
+              Mark an event (such as a game session, benchmark, or fan change) so you can hover
+              over its marker on any chart to see what happened.
+            </p>
+
+            {tagError && <div className="alert-banner alert-error">{tagError}</div>}
+
+            <form className="tag-modal-form" onSubmit={handleSaveTag}>
+              <div className="tag-field">
+                <label className="control-label" htmlFor="tag-time-input">
+                  Timestamp
+                </label>
+                <div className="tag-time-row">
+                  <input
+                    id="tag-time-input"
+                    type="datetime-local"
+                    className="date-input tag-datetime-input"
+                    value={toDateTimeLocalInput(tagModal.ts)}
+                    onChange={(e) => {
+                      const nextTs = new Date(e.target.value).getTime();
+                      if (Number.isFinite(nextTs)) {
+                        setTagModal((cur) => (cur ? { ...cur, ts: nextTs } : cur));
+                      }
+                    }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="toolbar-btn"
+                    onClick={() =>
+                      setTagModal((cur) => (cur ? { ...cur, ts: Date.now() } : cur))
+                    }
+                  >
+                    Now
+                  </button>
+                </div>
+              </div>
+
+              <div className="tag-field">
+                <label className="control-label" htmlFor="tag-label-input">
+                  Tag Name
+                </label>
+                <input
+                  id="tag-label-input"
+                  type="text"
+                  maxLength={80}
+                  autoFocus
+                  placeholder="e.g. Rocket League"
+                  className="compact-input tag-text-input"
+                  value={tagModal.label}
+                  onChange={(e) =>
+                    setTagModal((cur) => (cur ? { ...cur, label: e.target.value } : cur))
+                  }
+                  required
+                />
+              </div>
+
+              <div className="tag-field">
+                <label className="control-label" htmlFor="tag-note-input">
+                  Note (optional)
+                </label>
+                <textarea
+                  id="tag-note-input"
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="e.g. 1h ranked session, room warm / AC off..."
+                  className="tag-textarea"
+                  value={tagModal.note}
+                  onChange={(e) =>
+                    setTagModal((cur) => (cur ? { ...cur, note: e.target.value } : cur))
+                  }
+                />
+              </div>
+
+              <div className="tag-field">
+                <span className="control-label">Marker Color</span>
+                <div className="tag-color-row">
+                  {TAG_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`tag-color-swatch ${tagModal.color === c ? "is-selected" : ""}`}
+                      style={{ backgroundColor: c }}
+                      aria-label={`Select color ${c}`}
+                      onClick={() =>
+                        setTagModal((cur) => (cur ? { ...cur, color: c } : cur))
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="modal-actions tag-modal-actions">
+                {tagModal.id && (
+                  <button
+                    type="button"
+                    className="danger-outline-btn"
+                    disabled={tagSaving}
+                    onClick={() => void handleDeleteTag(tagModal.id!)}
+                  >
+                    <Trash2 size={13} />
+                    <span>Delete</span>
+                  </button>
+                )}
+                <div className="tag-modal-spacer" />
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={tagSaving}
+                  onClick={() => setTagModal(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="primary-btn" disabled={tagSaving}>
+                  <Tag size={13} />
+                  <span>{tagSaving ? "Saving…" : tagModal.id ? "Save Changes" : "Add Tag"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

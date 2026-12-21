@@ -171,3 +171,20 @@ export interface ServiceActionResult {
   exitCode: number | null;
   message: string;
 }
+
+export interface TimeTag {
+  id: string;
+  ts: number;
+  label: string;
+  note: string;
+  color?: string | null;
+  createdAtMs: number;
+}
+
+export interface SaveTagInput {
+  id?: string | null;
+  ts: number;
+  label: string;
+  note?: string;
+  color?: string | null;
+}

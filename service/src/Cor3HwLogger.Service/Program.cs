@@ -263,7 +263,8 @@ public static class CliEntry
     {
         var processPath = Environment.ProcessPath;
         if (!string.IsNullOrWhiteSpace(processPath) &&
-            processPath.EndsWith("Cor3HwLogger.Service.exe", StringComparison.OrdinalIgnoreCase) &&
+            processPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(Path.GetFileName(processPath), "dotnet.exe", StringComparison.OrdinalIgnoreCase) &&
             File.Exists(processPath))
         {
             return processPath;

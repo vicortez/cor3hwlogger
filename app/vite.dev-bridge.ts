@@ -454,6 +454,79 @@ export function cor3hwloggerBrowserDevBridge(): Plugin {
             });
           }
 
+          const tagsPath = path.join(dataDir, "tags.json");
+          const readTags = () => {
+            if (!fs.existsSync(tagsPath)) return [];
+            const parsed = JSON.parse(fs.readFileSync(tagsPath, "utf8"));
+            const arr = Array.isArray(parsed?.tags) ? parsed.tags : [];
+            return arr.sort((a: { ts: number }, b: { ts: number }) => a.ts - b.ts);
+          };
+          const writeTags = (tags: unknown[]) => {
+            fs.mkdirSync(dataDir, { recursive: true });
+            fs.writeFileSync(
+              tagsPath,
+              JSON.stringify({ schemaVersion: 1, tags }, null, 2),
+              "utf8"
+            );
+          };
+
+          if (cmd === "list_tags") {
+            return sendJson(readTags());
+          }
+
+          if (cmd === "save_tag") {
+            const input = (args.input || {}) as {
+              id?: string | null;
+              ts: number;
+              label: string;
+              note?: string;
+              color?: string | null;
+            };
+            const label = String(input.label || "").trim();
+            if (!label) {
+              res.statusCode = 400;
+              return res.end("Tag name cannot be empty.");
+            }
+            const note = String(input.note || "").trim();
+            const ts = Math.round(Number(input.ts));
+            const color =
+              typeof input.color === "string" && /^#[0-9a-fA-F]{6}$/.test(input.color.trim())
+                ? input.color.trim().toLowerCase()
+                : undefined;
+            const tags = readTags();
+            const nowMs = Date.now();
+            if (input.id) {
+              const idx = tags.findIndex((t: { id: string }) => t.id === input.id);
+              if (idx >= 0) {
+                tags[idx] = { ...tags[idx], ts, label, note, color };
+                tags.sort((a: { ts: number }, b: { ts: number }) => a.ts - b.ts);
+                writeTags(tags);
+                return sendJson(tags[idx]);
+              }
+            }
+            const created = {
+              id: `tag_${ts}_${Math.random().toString(16).slice(2, 10)}`,
+              ts,
+              label,
+              note,
+              color,
+              createdAtMs: nowMs,
+            };
+            tags.push(created);
+            tags.sort((a: { ts: number }, b: { ts: number }) => a.ts - b.ts);
+            writeTags(tags);
+            return sendJson(created);
+          }
+
+          if (cmd === "delete_tag") {
+            const id = String(args.id || "");
+            const tags = readTags();
+            const filtered = tags.filter((t: { id: string }) => t.id !== id);
+            const removed = filtered.length !== tags.length;
+            if (removed) writeTags(filtered);
+            return sendJson(removed);
+          }
+
           res.statusCode = 404;
           res.end(`Unknown dev command: ${cmd}`);
         } catch (err) {

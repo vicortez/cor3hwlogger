@@ -1,10 +1,12 @@
 mod db;
 mod files;
 mod service_mgr;
+mod tags;
 
 use db::{DataBounds, DbSensorInfo, RangeSensorStat, SeriesResponse};
 use files::AppConfig;
 use service_mgr::{ServiceActionResult, ServiceHealthReport};
+use tags::{SaveTagInput, TimeTag};
 use tauri::AppHandle;
 
 #[tauri::command]
@@ -91,6 +93,30 @@ fn touch_heartbeat() -> Result<u64, String> {
 }
 
 #[tauri::command]
+async fn list_tags(app: AppHandle) -> Result<Vec<TimeTag>, String> {
+    let tags_path = tags::resolve_tags_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || tags::load_tags_from_path(&tags_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_tag(app: AppHandle, input: SaveTagInput) -> Result<TimeTag, String> {
+    let tags_path = tags::resolve_tags_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || tags::upsert_tag_at_path(&tags_path, input))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn delete_tag(app: AppHandle, id: String) -> Result<bool, String> {
+    let tags_path = tags::resolve_tags_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || tags::delete_tag_at_path(&tags_path, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn service_health(app: AppHandle) -> Result<ServiceHealthReport, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let data_dir = files::resolve_data_dir();
@@ -119,6 +145,9 @@ pub fn run() {
             get_config,
             save_config,
             touch_heartbeat,
+            list_tags,
+            save_tag,
+            delete_tag,
             service_health,
             service_action,
         ])
