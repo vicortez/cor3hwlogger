@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -18,6 +20,7 @@ import type {
   DbSensorInfo,
   LiveSnapshot,
   RangeSensorStat,
+  SensorGraphProfile,
   SeriesResponse,
   TabKey,
   TimeTag,
@@ -36,10 +39,37 @@ import {
   toDateTimeLocalInput,
 } from "../utils/format";
 import { UPlotPane, type PaneSeriesItem } from "./UPlotPane";
+import { ProfileManagerModal, type BuiltinProfileDef } from "./ProfileManagerModal";
 
 const STORAGE_KEY_SELECTED = "cor3hwlogger.selectedSensors.v1";
+const STORAGE_KEY_ACTIVE_PROFILE = "cor3hwlogger.activeProfile.v1";
 const STORAGE_KEY_SPLIT = "cor3hwlogger.splitPanes.v1";
 const STORAGE_KEY_SHOW_TAGS = "cor3hwlogger.showTags.v1";
+
+const BUILTIN_PROFILES: readonly BuiltinProfileDef[] = [
+  { id: "builtin:temperatures", presetKey: "temperatures", name: "Temperatures" },
+  { id: "builtin:gpu", presetKey: "gpu", name: "GPU overview" },
+  { id: "builtin:cpu", presetKey: "cpu", name: "CPU overview" },
+  { id: "builtin:fans", presetKey: "fans", name: "Fans" },
+  { id: "builtin:disks", presetKey: "disks", name: "Disks" },
+] as const;
+
+function areSensorSetsEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  if (setB.size !== a.length) {
+    const setA = new Set(a);
+    if (setA.size !== setB.size) return false;
+    for (const id of setA) {
+      if (!setB.has(id)) return false;
+    }
+    return true;
+  }
+  for (const id of a) {
+    if (!setB.has(id)) return false;
+  }
+  return true;
+}
 
 type RangePresetKey = "1h" | "6h" | "24h" | "7d" | "30d" | "1y" | "all" | "custom";
 
@@ -162,6 +192,18 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
     return localStorage.getItem(STORAGE_KEY_SHOW_TAGS) !== "false";
   });
   const [tags, setTags] = useState<TimeTag[]>([]);
+  const [profiles, setProfiles] = useState<SensorGraphProfile[]>([]);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_ACTIVE_PROFILE) || null;
+    } catch {
+      return null;
+    }
+  });
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
   const [tagModal, setTagModal] = useState<{
     id?: string;
     ts: number;
@@ -198,17 +240,73 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
     return { fromMs: now - span, toMs: now };
   }, [presetRange, customWindow, bounds, refreshTick]);
 
-  // Load sensor catalog, bounds & user time tags
+  const persistActiveProfile = useCallback((nextId: string | null) => {
+    setActiveProfileId(nextId);
+    try {
+      if (nextId) {
+        localStorage.setItem(STORAGE_KEY_ACTIVE_PROFILE, nextId);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_ACTIVE_PROFILE);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Close custom profile dropdown on outside click or Escape
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(e.target as Node)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setProfileMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileMenuOpen]);
+
+  // Load sensor catalog, bounds, user time tags & custom graph profiles
   const loadCatalog = useCallback(async () => {
     try {
-      const [sensors, b, loadedTags] = await Promise.all([
+      const [sensors, b, loadedTags, loadedProfiles] = await Promise.all([
         api.listSensors(),
         api.getDataBounds(),
         api.listTags().catch(() => [] as TimeTag[]),
+        api.listProfiles().catch(() => [] as SensorGraphProfile[]),
       ]);
       setDbSensors(sensors);
       setBounds(b);
       setTags(loadedTags);
+      setProfiles(loadedProfiles);
+      setActiveProfileId((prevId) => {
+        if (!prevId) return null;
+        if (prevId.startsWith("builtin:")) {
+          const exists = BUILTIN_PROFILES.some((bp) => bp.id === prevId);
+          if (!exists) {
+            localStorage.removeItem(STORAGE_KEY_ACTIVE_PROFILE);
+            return null;
+          }
+          return prevId;
+        }
+        const found = loadedProfiles.some((p) => p.id === prevId);
+        if (!found) {
+          localStorage.removeItem(STORAGE_KEY_ACTIVE_PROFILE);
+          return null;
+        }
+        return prevId;
+      });
       setSelectedIds((prev) => {
         const validPrev = prev.filter((id) => sensors.some((s) => s.identifier === id));
         if (validPrev.length > 0) return validPrev;
@@ -231,12 +329,12 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
   useEffect(() => {
     if (presetRange === "custom") return;
     const timer = window.setInterval(() => {
-      if (dateInputFocusedRef.current || tagModal !== null) return;
+      if (dateInputFocusedRef.current || tagModal !== null || profileModalOpen) return;
       isSilentRefreshRef.current = true;
       setRefreshTick((t) => t + 1);
     }, 5_000);
     return () => window.clearInterval(timer);
-  }, [presetRange, tagModal]);
+  }, [presetRange, tagModal, profileModalOpen]);
 
   // Fetch downsampled series & range stats whenever selection or time window changes
   useEffect(() => {
@@ -289,11 +387,94 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
     }
   };
 
+  const resolveProfileSensors = useCallback(
+    (profileId: string): string[] | null => {
+      const builtin = BUILTIN_PROFILES.find((bp) => bp.id === profileId);
+      if (builtin) {
+        return applySensorPreset(builtin.presetKey, dbSensors);
+      }
+      const custom = profiles.find((p) => p.id === profileId);
+      if (!custom) return null;
+      if (dbSensors.length === 0) return custom.sensors;
+      const recorded = custom.sensors.filter((id) =>
+        dbSensors.some((s) => s.identifier === id)
+      );
+      return recorded.length > 0 ? recorded : custom.sensors;
+    },
+    [dbSensors, profiles]
+  );
+
+  const activeCustomProfile = useMemo(() => {
+    if (!activeProfileId || activeProfileId.startsWith("builtin:")) return null;
+    return profiles.find((p) => p.id === activeProfileId) ?? null;
+  }, [activeProfileId, profiles]);
+
+  const handleSelectBuiltinProfile = (builtin: BuiltinProfileDef) => {
+    setProfileMenuOpen(false);
+    persistActiveProfile(builtin.id);
+    updateSelection(applySensorPreset(builtin.presetKey, dbSensors));
+  };
+
+  const handleSelectCustomProfile = (profile: SensorGraphProfile) => {
+    setProfileMenuOpen(false);
+    persistActiveProfile(profile.id);
+    const applicable =
+      dbSensors.length > 0
+        ? profile.sensors.filter((id) => dbSensors.some((s) => s.identifier === id))
+        : profile.sensors;
+    updateSelection(applicable.length > 0 ? applicable : profile.sensors);
+  };
+
+  const handleProfileSaved = useCallback(
+    (saved: SensorGraphProfile, applyToGraph: boolean) => {
+      setProfiles((prev) => {
+        const next = prev.filter((p) => p.id !== saved.id);
+        next.push(saved);
+        next.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+        return next;
+      });
+
+      if (applyToGraph || activeProfileId === saved.id) {
+        persistActiveProfile(saved.id);
+        const applicable =
+          dbSensors.length > 0
+            ? saved.sensors.filter((id) => dbSensors.some((s) => s.identifier === id))
+            : saved.sensors;
+        updateSelection(applicable.length > 0 ? applicable : saved.sensors);
+      }
+
+      if (applyToGraph) {
+        setProfileModalOpen(false);
+      }
+    },
+    [activeProfileId, dbSensors, persistActiveProfile]
+  );
+
+  const handleProfileDeleted = useCallback(
+    (deletedId: string) => {
+      setProfiles((prev) => prev.filter((p) => p.id !== deletedId));
+      if (activeProfileId === deletedId) {
+        persistActiveProfile(null);
+      }
+    },
+    [activeProfileId, persistActiveProfile]
+  );
+
+  const resolveBuiltinSensors = useCallback(
+    (presetKey: BuiltinProfileDef["presetKey"]) => applySensorPreset(presetKey, dbSensors),
+    [dbSensors]
+  );
+
   const toggleSensor = (id: string) => {
-    if (selectedIds.includes(id)) {
-      updateSelection(selectedIds.filter((x) => x !== id));
-    } else {
-      updateSelection([...selectedIds, id]);
+    const next = selectedIds.includes(id)
+      ? selectedIds.filter((x) => x !== id)
+      : [...selectedIds, id];
+    updateSelection(next);
+    if (activeProfileId) {
+      const expected = resolveProfileSensors(activeProfileId);
+      if (!expected || !areSensorSetsEqual(next, expected)) {
+        persistActiveProfile(null);
+      }
     }
   };
 
@@ -513,42 +694,95 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
             <span className="section-label">Sensors</span>
             <span className="muted-count">{selectedIds.length} active</span>
           </div>
-          <div className="preset-chips">
+          <div className="preset-chips" ref={profileMenuRef}>
+            {BUILTIN_PROFILES.map((bp) => {
+              const isSelected = activeProfileId === bp.id;
+              return (
+                <button
+                  key={bp.id}
+                  type="button"
+                  className={`chip-btn ${isSelected ? "is-active" : ""}`}
+                  title={`Default profile: ${bp.name}`}
+                  onClick={() => handleSelectBuiltinProfile(bp)}
+                >
+                  {bp.name}
+                </button>
+              );
+            })}
+
             <button
               type="button"
-              className="chip-btn"
-              onClick={() => updateSelection(applySensorPreset("temperatures", dbSensors))}
+              role="combobox"
+              aria-expanded={profileMenuOpen}
+              aria-haspopup="listbox"
+              className={`chip-btn profile-combobox-pill ${activeCustomProfile ? "is-active" : ""}`}
+              title={
+                activeCustomProfile
+                  ? `Custom profile: ${activeCustomProfile.name}`
+                  : "Select or manage custom sensor graph profiles"
+              }
+              onClick={() => setProfileMenuOpen((open) => !open)}
             >
-              Temperatures
+              <span className="profile-combobox-label">
+                {activeCustomProfile ? activeCustomProfile.name : "Custom profiles"}
+              </span>
+              <ChevronDown
+                size={12}
+                className={`profile-combobox-chevron ${profileMenuOpen ? "is-open" : ""}`}
+              />
             </button>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => updateSelection(applySensorPreset("gpu", dbSensors))}
-            >
-              GPU overview
-            </button>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => updateSelection(applySensorPreset("cpu", dbSensors))}
-            >
-              CPU overview
-            </button>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => updateSelection(applySensorPreset("fans", dbSensors))}
-            >
-              Fans
-            </button>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => updateSelection(applySensorPreset("disks", dbSensors))}
-            >
-              Disks
-            </button>
+
+            {profileMenuOpen && (
+              <div className="profile-dropdown-menu" role="listbox">
+                <button
+                  type="button"
+                  className="profile-manage-option-btn"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    setProfileModalOpen(true);
+                  }}
+                >
+                  <SlidersHorizontal size={12} />
+                  <span>Manage sensor graph profiles</span>
+                </button>
+
+                <div className="profile-dropdown-divider" />
+
+                {profiles.length === 0 ? (
+                  <div className="profile-dropdown-empty">
+                    No custom profiles yet — click above to create one.
+                  </div>
+                ) : (
+                  <div className="profile-dropdown-list">
+                    {profiles.map((profile) => {
+                      const isSelected = activeCustomProfile?.id === profile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`profile-dropdown-option ${isSelected ? "is-selected" : ""}`}
+                          onClick={() => handleSelectCustomProfile(profile)}
+                        >
+                          <span className="profile-option-name truncate">
+                            {profile.name}
+                          </span>
+                          <span className="profile-option-meta">
+                            {isSelected && (
+                              <Check size={12} className="profile-option-check" />
+                            )}
+                            <span className="profile-option-count">
+                              {profile.sensors.length}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div className="search-input-wrap">
             <Search size={13} className="search-icon" />
@@ -1103,6 +1337,22 @@ export function GraphsTab({ liveSnapshot, onNavigateTab }: GraphsTabProps) {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Manage Sensor Graph Profiles CRUD Modal */}
+      {profileModalOpen && (
+        <ProfileManagerModal
+          profiles={profiles}
+          builtinProfiles={BUILTIN_PROFILES}
+          resolveBuiltinSensors={resolveBuiltinSensors}
+          dbSensors={dbSensors}
+          liveSnapshot={liveSnapshot}
+          currentGraphSensors={selectedIds}
+          activeProfileId={activeProfileId}
+          onClose={() => setProfileModalOpen(false)}
+          onProfileSaved={handleProfileSaved}
+          onProfileDeleted={handleProfileDeleted}
+        />
       )}
     </div>
   );

@@ -5,7 +5,9 @@ import type {
   DbSensorInfo,
   LiveSnapshot,
   RangeSensorStat,
+  SaveProfileInput,
   SaveTagInput,
+  SensorGraphProfile,
   SeriesResponse,
   ServiceActionResult,
   ServiceHealthReport,
@@ -96,6 +98,18 @@ export const api = {
 
   deleteTag(id: string): Promise<boolean> {
     return callBackend<boolean>("delete_tag", { id });
+  },
+
+  listProfiles(): Promise<SensorGraphProfile[]> {
+    return callBackend<SensorGraphProfile[]>("list_profiles");
+  },
+
+  saveProfile(input: SaveProfileInput): Promise<SensorGraphProfile> {
+    return callBackend<SensorGraphProfile>("save_profile", { input });
+  },
+
+  deleteProfile(id: string): Promise<boolean> {
+    return callBackend<boolean>("delete_profile", { id });
   },
 
   serviceHealth(): Promise<ServiceHealthReport> {

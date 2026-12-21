@@ -188,3 +188,17 @@ export interface SaveTagInput {
   note?: string;
   color?: string | null;
 }
+
+export interface SensorGraphProfile {
+  id: string;
+  name: string;
+  sensors: string[];
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface SaveProfileInput {
+  id?: string | null;
+  name: string;
+  sensors: string[];
+}

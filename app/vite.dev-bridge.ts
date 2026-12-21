@@ -527,6 +527,110 @@ export function cor3hwloggerBrowserDevBridge(): Plugin {
             return sendJson(removed);
           }
 
+          const profilesPath = path.join(dataDir, "profiles.json");
+          const readProfiles = () => {
+            if (!fs.existsSync(profilesPath)) return [];
+            const parsed = JSON.parse(fs.readFileSync(profilesPath, "utf8"));
+            const arr = Array.isArray(parsed?.profiles) ? parsed.profiles : [];
+            return arr.sort((a: { name: string }, b: { name: string }) =>
+              a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            );
+          };
+          const writeProfiles = (profiles: unknown[]) => {
+            fs.mkdirSync(dataDir, { recursive: true });
+            fs.writeFileSync(
+              profilesPath,
+              JSON.stringify({ schemaVersion: 1, profiles }, null, 2),
+              "utf8"
+            );
+          };
+
+          if (cmd === "list_profiles") {
+            return sendJson(readProfiles());
+          }
+
+          if (cmd === "save_profile") {
+            const input = (args.input || {}) as {
+              id?: string | null;
+              name: string;
+              sensors: string[];
+            };
+            const name = String(input.name || "").trim();
+            if (!name) {
+              res.statusCode = 400;
+              return res.end("Profile name cannot be empty.");
+            }
+            if (name.length > 60) {
+              res.statusCode = 400;
+              return res.end("Profile name cannot exceed 60 characters.");
+            }
+            const rawSensors = Array.isArray(input.sensors) ? input.sensors : [];
+            const cleanSensors = Array.from(
+              new Set(
+                rawSensors
+                  .map((s) => String(s || "").trim())
+                  .filter((s) => s.startsWith("/") && s.length >= 3)
+              )
+            );
+            if (cleanSensors.length === 0) {
+              res.statusCode = 400;
+              return res.end("Select at least one sensor for this profile.");
+            }
+
+            const profiles = readProfiles();
+            const targetId = input.id ? String(input.id).trim() : "";
+            const conflict = profiles.some(
+              (p: { id: string; name: string }) =>
+                p.name.toLowerCase() === name.toLowerCase() &&
+                (!targetId || p.id !== targetId)
+            );
+            if (conflict) {
+              res.statusCode = 400;
+              return res.end(`A custom profile named '${name}' already exists.`);
+            }
+
+            const nowMs = Date.now();
+            if (targetId) {
+              const idx = profiles.findIndex((p: { id: string }) => p.id === targetId);
+              if (idx >= 0) {
+                profiles[idx] = {
+                  ...profiles[idx],
+                  name,
+                  sensors: cleanSensors,
+                  updatedAtMs: nowMs,
+                };
+                profiles.sort((a: { name: string }, b: { name: string }) =>
+                  a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+                );
+                writeProfiles(profiles);
+                return sendJson(profiles[idx]);
+              }
+            }
+
+            const created = {
+              id: `profile_${nowMs}_${Math.random().toString(16).slice(2, 10)}`,
+              name,
+              sensors: cleanSensors,
+              createdAtMs: nowMs,
+              updatedAtMs: nowMs,
+            };
+            profiles.push(created);
+            profiles.sort((a: { name: string }, b: { name: string }) =>
+              a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+            );
+            writeProfiles(profiles);
+            return sendJson(created);
+          }
+
+          if (cmd === "delete_profile") {
+            const id = String(args.id || "");
+            const profiles = readProfiles();
+            const filtered = profiles.filter((p: { id: string }) => p.id !== id);
+            const removed = filtered.length !== profiles.length;
+            if (removed) writeProfiles(filtered);
+            return sendJson(removed);
+          }
+
           res.statusCode = 404;
           res.end(`Unknown dev command: ${cmd}`);
         } catch (err) {

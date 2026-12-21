@@ -1,10 +1,12 @@
 mod db;
 mod files;
+mod profiles;
 mod service_mgr;
 mod tags;
 
 use db::{DataBounds, DbSensorInfo, RangeSensorStat, SeriesResponse};
 use files::AppConfig;
+use profiles::{SaveProfileInput, SensorGraphProfile};
 use service_mgr::{ServiceActionResult, ServiceHealthReport};
 use tags::{SaveTagInput, TimeTag};
 use tauri::AppHandle;
@@ -117,6 +119,37 @@ async fn delete_tag(app: AppHandle, id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
+async fn list_profiles(app: AppHandle) -> Result<Vec<SensorGraphProfile>, String> {
+    let profiles_path = profiles::resolve_profiles_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || profiles::load_profiles_from_path(&profiles_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_profile(
+    app: AppHandle,
+    input: SaveProfileInput,
+) -> Result<SensorGraphProfile, String> {
+    let profiles_path = profiles::resolve_profiles_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        profiles::upsert_profile_at_path(&profiles_path, input)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn delete_profile(app: AppHandle, id: String) -> Result<bool, String> {
+    let profiles_path = profiles::resolve_profiles_file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        profiles::delete_profile_at_path(&profiles_path, &id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn service_health(app: AppHandle) -> Result<ServiceHealthReport, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let data_dir = files::resolve_data_dir();
@@ -148,6 +181,9 @@ pub fn run() {
             list_tags,
             save_tag,
             delete_tag,
+            list_profiles,
+            save_profile,
+            delete_profile,
             service_health,
             service_action,
         ])

@@ -27,7 +27,7 @@ All runtime files live in **`C:\ProgramData\Cor3HwLogger\`**:
 | `available-sensors.json`         | Written on first run by service                                    | Ground-truth hardware sensor dump                                  |
 | `logs\cor3hwlogger-*.log`            | Written by service                                                 | Daily rolling diagnostic logs (+ Windows Application Event Log)    |
 
-User-created **graph time tags** (timestamp labels & notes) are stored separately in **`%APPDATA%\com.cor3.cor3hwlogger\tags.json`** so tagging works immediately without Administrator privileges or modifying service permissions. Include `tags.json` alongside `cor3hwlogger.db` when backing up your history.
+User-created **graph time tags** (timestamp labels & notes) and **custom sensor graph profiles** are stored separately in **`%APPDATA%\com.cor3.cor3hwlogger\tags.json`** and **`%APPDATA%\com.cor3.cor3hwlogger\profiles.json`** so tagging and profile management work immediately without Administrator privileges or modifying service permissions. Include `tags.json` and `profiles.json` alongside `cor3hwlogger.db` when backing up your history.
 
 ### Backing Up Your History
 
